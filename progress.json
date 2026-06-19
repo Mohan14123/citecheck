@@ -31,7 +31,8 @@
     "Phase 2.5: run_ingestion.py updated with Stage 3.5 + --skip-db flag",
     "Re-ingestion: Companies Act 2013 → PostgreSQL (440 sections) + FAISS (886 chunks) + Graph (441 nodes) — Validation PASS ✓",
     "PostgreSQL tsvector search test: 'loan & director' returns relevant sections",
-    "Initialize git repository"
+    "Initialize git repository",
+    "Added GitHub remote and pushed local repo to main branch"
   ],
   "pending_tasks": [
     "Ingest IT Act 2000",

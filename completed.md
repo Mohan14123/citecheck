@@ -66,3 +66,4 @@
 
 ## Phase 9 — Source Control (2026-06-19)
 - Initialized git repository, populated `.gitignore`, and made initial commit tracking the project files.
+- Added remote origin (`https://github.com/Mohan14123/citecheck`), merged remote history, and pushed the local repository to GitHub on branch `main`.
