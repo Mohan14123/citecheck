@@ -1,0 +1,164 @@
+"""
+Pydantic schemas for API request/response validation.
+
+Covers:
+  - Act CRUD schemas
+  - Section CRUD schemas
+  - Amendment CRUD schemas
+  - Search request/response schemas
+  - Health check response
+"""
+
+from datetime import date, datetime
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+# ============================================================
+# Act Schemas
+# ============================================================
+
+class ActCreate(BaseModel):
+    """Schema for creating a new Act."""
+    id: str = Field(..., description="Slug identifier, e.g. 'companies_act_2013'")
+    name: str = Field(..., description="Human-readable Act name")
+    year: Optional[int] = Field(None, description="Year of enactment")
+    ministry: Optional[str] = Field(None, description="Responsible ministry")
+    status: str = Field("active", description="Act status: active, repealed, amended")
+    source_url: Optional[str] = Field(None, description="URL to source document")
+
+
+class ActResponse(BaseModel):
+    """Schema for Act in API responses."""
+    id: str
+    name: str
+    year: Optional[int] = None
+    ministry: Optional[str] = None
+    status: str
+    source_url: Optional[str] = None
+    created_at: Optional[datetime] = None
+    section_count: Optional[int] = Field(None, description="Number of sections in this Act")
+
+    model_config = {"from_attributes": True}
+
+
+# ============================================================
+# Section Schemas
+# ============================================================
+
+class SectionCreate(BaseModel):
+    """Schema for creating a new Section."""
+    id: str = Field(..., description="Deterministic section ID: sec_{act}_{num}_{chunk}")
+    act_id: str = Field(..., description="Parent Act identifier")
+    parent_id: Optional[str] = Field(None, description="Parent section (for sub-sections)")
+    number: Optional[str] = Field(None, description="Section number, e.g. '185', '10A'")
+    title: Optional[str] = Field(None, description="Section title text")
+    full_text: str = Field(..., description="Complete section body text")
+    effective_date: Optional[date] = None
+    status: str = Field("active")
+    chapter: Optional[str] = Field(None, description="Chapter context, e.g. 'CHAPTER XII'")
+    part: Optional[str] = Field(None, description="Part context, e.g. 'PART I'")
+
+
+class SectionResponse(BaseModel):
+    """Schema for Section in API responses."""
+    id: str
+    act_id: str
+    parent_id: Optional[str] = None
+    number: Optional[str] = None
+    title: Optional[str] = None
+    full_text: str
+    effective_date: Optional[date] = None
+    status: str
+    chapter: Optional[str] = None
+    part: Optional[str] = None
+
+    model_config = {"from_attributes": True}
+
+
+class SectionBrief(BaseModel):
+    """Lightweight section representation for search results."""
+    id: str
+    act_id: str
+    number: Optional[str] = None
+    title: Optional[str] = None
+    chapter: Optional[str] = None
+    text_preview: Optional[str] = Field(None, description="First 200 chars of full_text")
+
+    model_config = {"from_attributes": True}
+
+
+# ============================================================
+# Amendment Schemas
+# ============================================================
+
+class AmendmentCreate(BaseModel):
+    """Schema for creating an Amendment record."""
+    id: str
+    target_section_id: str
+    amending_act_id: Optional[str] = None
+    change_type: Optional[str] = Field(
+        None, description="substitution | insertion | deletion | addition"
+    )
+    previous_text: Optional[str] = None
+    amended_text: Optional[str] = None
+    effective_date: Optional[date] = None
+
+
+class AmendmentResponse(BaseModel):
+    """Schema for Amendment in API responses."""
+    id: str
+    target_section_id: str
+    amending_act_id: Optional[str] = None
+    change_type: Optional[str] = None
+    previous_text: Optional[str] = None
+    amended_text: Optional[str] = None
+    effective_date: Optional[date] = None
+
+    model_config = {"from_attributes": True}
+
+
+# ============================================================
+# Search Schemas
+# ============================================================
+
+class SearchRequest(BaseModel):
+    """Schema for search queries."""
+    query: str = Field(..., min_length=1, description="Natural language search query")
+    top_k: int = Field(10, ge=1, le=50, description="Number of results to return")
+    filters: Optional[dict] = Field(None, description="Optional filters (act_id, year, etc.)")
+
+
+class SearchResult(BaseModel):
+    """A single search result with relevance score."""
+    chunk_id: str
+    section_id: str
+    act_id: str
+    section_number: Optional[str] = None
+    section_title: Optional[str] = None
+    chapter: Optional[str] = None
+    text: str
+    score: float = Field(..., description="Relevance score (higher = more relevant)")
+    source: str = Field(..., description="Retrieval source: faiss | postgres | graph")
+
+
+class SearchResponse(BaseModel):
+    """Response containing ranked search results."""
+    query: str
+    results: list[SearchResult]
+    total_results: int
+    processing_time_ms: Optional[float] = None
+
+
+# ============================================================
+# Health Check
+# ============================================================
+
+class HealthResponse(BaseModel):
+    """Health check response showing system component status."""
+    status: str = Field(..., description="Overall status: healthy | degraded | unhealthy")
+    database: str = Field(..., description="PostgreSQL connection status")
+    faiss_index: str = Field(..., description="FAISS index status")
+    graph: str = Field(..., description="NetworkX graph status")
+    timestamp: datetime
