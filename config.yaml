@@ -1,0 +1,66 @@
+# ══════════════════════════════════════════════════════════════
+# Legislative Intelligence Platform — Pipeline Configuration
+# ══════════════════════════════════════════════════════════════
+# Toggle individual pipeline nodes ON/OFF without code changes.
+# This file is loaded by backend/app/config.py at startup.
+# ══════════════════════════════════════════════════════════════
+
+# ─── Retrieval Toggles ────────────────────────────────────────
+retrieval:
+  enable_qdrant: true          # Semantic search via BGE-M3 → Qdrant
+  enable_postgres_fts: true    # Keyword search via PostgreSQL tsvector
+  enable_neo4j: true           # Structural retrieval via Cypher traversal
+  enable_graph_expansion: true # Expand Neo4j results to neighboring nodes (CHG-011)
+  parallel_retrieval: true     # Run all retrieval sources concurrently (CHG-005)
+
+# ─── Reranking ────────────────────────────────────────────────
+reranking:
+  enable_reranker: true        # BGE-Reranker-v2-m3 cross-encoder
+  reranker_model: "BAAI/bge-reranker-v2-m3"
+  rrf_k: 60                   # RRF constant
+  rrf_top_n: 20               # Number of results after RRF fusion
+  rerank_top_n: 6             # Number of results after cross-encoder
+
+# ─── Query Processing ────────────────────────────────────────
+query:
+  enable_intent_classification: true   # Route to QA/Compliance/Amendment (CHG-003)
+  enable_query_rewriting: true         # LLM-based query optimization (CHG-006)
+  enable_metadata_filtering: true      # Pre-retrieval metadata filter (CHG-004)
+
+# ─── Generation ───────────────────────────────────────────────
+generation:
+  llm_model: "qwen3:30b-a3b-q4_k_m"
+  num_ctx: 8192
+  thinking: false
+  temperature: 0.3
+  enable_prompt_routing: true  # Different prompts per intent (CHG-015)
+
+# ─── Citation Verification ────────────────────────────────────
+citation:
+  enable_citation_verification: true
+  enable_text_verification: true       # Also check quoted text, not just IDs (CHG-009)
+  max_retries: 1                       # Retry LLM once on citation failure
+
+# ─── Confidence & Output ─────────────────────────────────────
+output:
+  enable_confidence_score: true        # Multi-signal confidence (CHG-008)
+  enable_context_optimization: false   # Trim irrelevant text before LLM (CHG-010)
+
+# ─── Caching ─────────────────────────────────────────────────
+caching:
+  enable_embedding_cache: false        # Cache query embeddings
+  enable_retrieval_cache: false        # Cache retrieval results (CHG-007)
+  enable_response_cache: false         # Cache full LLM responses
+
+# ─── Ingestion ────────────────────────────────────────────────
+ingestion:
+  enable_hierarchical_chunking: true   # Chunk by legal structure (CHG-001)
+  enable_rich_metadata: true           # Attach full metadata per chunk (CHG-002)
+  enable_provenance_tracking: false    # Store parser version, hash, etc. (CHG-014)
+  embedding_model: "BAAI/bge-m3"
+  embedding_dim: 1024
+  qdrant_collection: "legal_chunks"
+
+# ─── Feedback ─────────────────────────────────────────────────
+feedback:
+  enable_user_feedback: false          # Store user feedback after interactions (CHG-012)

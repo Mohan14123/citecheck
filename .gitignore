@@ -1,9 +1,31 @@
+# Environments
 .env
-.agent/
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Databases & Docker Volumes
+pgdata/
+qdrant_data/
+neo4j_data/
+*.index
+*.graphml
+*.db
+
+# Frontend (Next.js)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+
+# Data & Logs
 data/
 *.log
+
+# System
 .DS_Store
+
+# Agent Scratchpads
+.agents/
+docs/jun 20.md

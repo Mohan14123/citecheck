@@ -1,0 +1,93 @@
+graph TD
+
+    %% ─────────────────────────────────────────────
+    %% PILLAR 1 — INGESTION
+    %% ─────────────────────────────────────────────
+    subgraph ING["① INGESTION  |  Offline — Celery + Redis"]
+        direction TB
+        XML["Akoma Ntoso XML\nFRBR URI version lineage"]
+        PAR["XML Parser\nSection hierarchy extraction"]
+        NER["SpaCy NER\nAuthority · Obligation · Penalty · Deadline"]
+        EMB["BGE-M3 Embedder\nDense + Sparse + Multi-vector  1024-dim"]
+
+        REDIS[("Redis\nTask Queue")]
+        CW["Celery Workers\nParallel ingestion tasks"]
+
+        PG[("PostgreSQL\ntsvector · section metadata\namendment history")]
+        QD[("Qdrant\nlegal_chunks collection\nvector + payload per chunk")]
+        N4J[("Neo4j\nAct · Section · Amendment\nObligation · Penalty · Authority\nREFERENCES · AMENDS · IMPOSES")]
+
+        REDIS --> CW --> PAR
+        XML --> PAR --> NER
+        NER --> EMB
+        NER --> PG
+        EMB --> QD
+        NER --> N4J
+    end
+
+    %% ─────────────────────────────────────────────
+    %% PILLAR 2 — HYBRID RETRIEVAL
+    %% ─────────────────────────────────────────────
+    subgraph RET["② HYBRID RETRIEVAL  |  Real-time · Three-source fusion"]
+        direction TB
+        UQ(["User Query"])
+        QEMB["BGE-M3\nQuery Embedding"]
+
+        VS["Qdrant Vector Search\nDense + Sparse + Multi-vector\ntop-20 chunks"]
+        KW["PostgreSQL tsvector\nBM25 Keyword Search"]
+        GR["Neo4j Cypher Traversal\nREFERENCES · AMENDS\ndepth 1–3"]
+
+        RRF["Reciprocal Rank Fusion\nMerge 3 ranked lists  k=60"]
+        RRNK["BGE-Reranker-v2-m3\nCross-encoder  CPU\ntop-20 → top-6"]
+        CTX["Context Window Assembly\nchunk_id · FRBR URI · effective_date\nper-chunk source metadata"]
+
+        UQ --> QEMB --> VS
+        UQ --> KW
+        UQ --> GR
+        VS & KW & GR --> RRF --> RRNK --> CTX
+    end
+
+    %% ─────────────────────────────────────────────
+    %% PILLAR 3 — AGENTIC GENERATION (LangGraph)
+    %% ─────────────────────────────────────────────
+    subgraph LG["③ AGENTIC GENERATION  |  LangGraph State Machine  TypedDict state throughout"]
+        direction TB
+        ROUTER{{"Intent Router\nConditional edge"}}
+
+        QA["QA Agent"]
+        COMP["Compliance Agent\nObligation · Penalty · Deadline extraction"]
+        AMEND["Amendment Agent\nTemporal diff · active vs passive mods"]
+
+        LLM["Qwen3-30B-A3B Q4_K_M\nOllama · 24 GB VRAM\nMoE  30B total  3B active per pass\nnum_ctx=8192 · thinking=false\nOutput: JSON  answer + citations array"]
+
+        CV["Citation Verification Agent\nDeterministic Python — no LLM\ncited_ids − context_ids\nhallucination_detected = len invalid > 0"]
+
+        FMT["Response Formatter\nverified · confidence · valid_citations\ninvalid_citations · citation_pass_rate metric"]
+
+        I18N["IndicTrans2\nEN → 22 Scheduled Indian Languages\nJSON-routed output for downstream agents"]
+
+        CTX --> ROUTER
+        ROUTER -->|"Q&A"| QA
+        ROUTER -->|"Compliance"| COMP
+        ROUTER -->|"Amendment"| AMEND
+        QA & COMP & AMEND --> LLM --> CV
+        CV -->|"PASS  verified=true"| FMT
+        CV -->|"FAIL  retry ≤ 1\nstricter prompt injected"| LLM
+        FMT --> I18N
+    end
+
+    %% ─────────────────────────────────────────────
+    %% OUTPUT LAYER
+    %% ─────────────────────────────────────────────
+    subgraph OUT["④ OUTPUT LAYER"]
+        direction LR
+        API["FastAPI  /v1/\nqa · search · amendments\ncompliance · admin/ingest"]
+        UI["Next.js 14\nCitationCard · AmendmentDiffViewer\nComplianceTable · AdminJobStatus"]
+    end
+
+    %% ─────────────────────────────────────────────
+    %% PILLAR CONNECTIONS
+    %% ─────────────────────────────────────────────
+    ING --> RET
+    RET --> LG
+    LG --> OUT

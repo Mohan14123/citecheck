@@ -1,27 +1,27 @@
 """
-Ingestion Orchestrator for Legislative Intelligence Platform.
+Ingestion Orchestrator for Legislative Intelligence Platform (Enterprise Edition).
 
-Orchestrates the full ingestion pipeline:
+Orchestrates the full ingestion pipeline targeting the Enterprise RAG stack:
   1. Parse input (PDF or Markdown)
   2. Extract hierarchy (chapters, parts, sections)
   3. Extract entities (obligations, penalties, authorities, cross-refs)
-  4. Build FAISS index (vector embeddings + metadata)
-  5. Build NetworkX graph (legal knowledge graph)
-  6. Validate (cross-store count consistency)
+  4. Hierarchical chunking (structure-aware, CHG-001 + CHG-002)
+  5. Write to PostgreSQL (document store)
+  6. Build Qdrant index (BGE-M3 vectors + metadata payloads)
+  7. Build Neo4j graph (knowledge graph with Cypher)
+  8. Cross-store validation
 
 CLI Usage:
     python ingestion/run_ingestion.py \\
         --file data/companies_act_2013.md \\
         --act-name "Companies Act 2013" \\
         --act-id companies_act_2013 \\
-        --year 2013 \\
-        --format markdown
+        --year 2013
 """
 
 import argparse
 import json
 import logging
-import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -38,8 +38,7 @@ from ingestion.extract_entities import (
     LegalEntity,
     _load_nlp,
 )
-from ingestion.build_faiss import build_faiss_index
-from ingestion.build_graph import build_legal_graph
+from ingestion.hierarchical_chunker import hierarchical_chunk, LegalChunk
 
 logger = logging.getLogger(__name__)
 
@@ -64,9 +63,17 @@ def run_ingestion(
     data_dir: str = "data",
     skip_entities: bool = False,
     skip_db: bool = False,
+    skip_qdrant: bool = False,
+    skip_neo4j: bool = False,
+    qdrant_url: str = "http://localhost:6333",
+    qdrant_collection: str = "legal_chunks",
+    neo4j_uri: str = "bolt://localhost:7687",
+    neo4j_user: str = "neo4j",
+    neo4j_password: str = "legai_password",
+    max_chunk_chars: int = 2000,
 ) -> dict:
     """
-    Run the full ingestion pipeline.
+    Run the full Enterprise ingestion pipeline.
 
     Args:
         file_path: Path to the source file (PDF or Markdown).
@@ -75,8 +82,16 @@ def run_ingestion(
         year: Year of the Act.
         format: Input format ("pdf", "markdown", or "auto").
         data_dir: Directory for output files.
-        skip_entities: If True, skip SpaCy entity extraction (faster).
-        skip_db: If True, skip PostgreSQL write (run without database).
+        skip_entities: If True, skip SpaCy entity extraction.
+        skip_db: If True, skip PostgreSQL write.
+        skip_qdrant: If True, skip Qdrant vector index build.
+        skip_neo4j: If True, skip Neo4j graph build.
+        qdrant_url: Qdrant server URL.
+        qdrant_collection: Qdrant collection name.
+        neo4j_uri: Neo4j Bolt URI.
+        neo4j_user: Neo4j username.
+        neo4j_password: Neo4j password.
+        max_chunk_chars: Max characters per chunk before splitting.
 
     Returns:
         Dict with pipeline stats and validation results.
@@ -84,7 +99,9 @@ def run_ingestion(
     pipeline_start = time.time()
     stats = {"act_id": act_id, "act_name": act_name, "year": year}
 
-    # === Stage 1: Parse ===
+    # ══════════════════════════════════════════════════════════
+    # STAGE 1: Parse
+    # ══════════════════════════════════════════════════════════
     stage_start = time.time()
     logger.info("=" * 60)
     logger.info(f"STAGE 1: Parsing {file_path}")
@@ -105,7 +122,9 @@ def run_ingestion(
     stats["parse_time_s"] = round(time.time() - stage_start, 2)
     logger.info(f"Parsed {stats['parse_chars']} chars in {stats['parse_time_s']}s")
 
-    # === Stage 2: Hierarchy Extraction ===
+    # ══════════════════════════════════════════════════════════
+    # STAGE 2: Hierarchy Extraction
+    # ══════════════════════════════════════════════════════════
     stage_start = time.time()
     logger.info("")
     logger.info("=" * 60)
@@ -122,7 +141,9 @@ def run_ingestion(
         logger.error("No sections extracted — aborting pipeline.")
         return stats
 
-    # === Stage 3: Entity Extraction ===
+    # ══════════════════════════════════════════════════════════
+    # STAGE 3: Entity Extraction
+    # ══════════════════════════════════════════════════════════
     stage_start = time.time()
     logger.info("")
     logger.info("=" * 60)
@@ -156,12 +177,29 @@ def run_ingestion(
         f"in {stats['entity_time_s']}s"
     )
 
-    # === Stage 3.5: PostgreSQL Write ===
+    # ══════════════════════════════════════════════════════════
+    # STAGE 4: Hierarchical Chunking (CHG-001 + CHG-002)
+    # ══════════════════════════════════════════════════════════
+    stage_start = time.time()
+    logger.info("")
+    logger.info("=" * 60)
+    logger.info("STAGE 4: Hierarchical chunking")
+    logger.info("=" * 60)
+
+    chunks = hierarchical_chunk(sections, act_id, act_name, year, max_chunk_chars)
+
+    stats["chunks_count"] = len(chunks)
+    stats["chunking_time_s"] = round(time.time() - stage_start, 2)
+    logger.info(f"Created {len(chunks)} chunks in {stats['chunking_time_s']}s")
+
+    # ══════════════════════════════════════════════════════════
+    # STAGE 5: PostgreSQL Write
+    # ══════════════════════════════════════════════════════════
     if not skip_db:
         stage_start = time.time()
         logger.info("")
         logger.info("=" * 60)
-        logger.info("STAGE 3.5: Writing to PostgreSQL")
+        logger.info("STAGE 5: Writing to PostgreSQL")
         logger.info("=" * 60)
 
         try:
@@ -185,66 +223,96 @@ def run_ingestion(
     else:
         logger.info("Skipping PostgreSQL write (--skip-db flag)")
 
-    # === Stage 4: FAISS Index Build ===
-    stage_start = time.time()
+    # ══════════════════════════════════════════════════════════
+    # STAGE 6: Qdrant Vector Index Build
+    # ══════════════════════════════════════════════════════════
+    if not skip_qdrant:
+        stage_start = time.time()
+        logger.info("")
+        logger.info("=" * 60)
+        logger.info("STAGE 6: Building Qdrant vector index (BGE-M3)")
+        logger.info("=" * 60)
+
+        try:
+            from ingestion.build_qdrant import build_qdrant_index
+            qdrant_stats = build_qdrant_index(
+                chunks=chunks,
+                qdrant_url=qdrant_url,
+                collection_name=qdrant_collection,
+            )
+            stats["qdrant_vectors"] = qdrant_stats.get("vectors_upserted", 0)
+            stats["qdrant_dim"] = qdrant_stats.get("embedding_dim", 0)
+            stats["qdrant_time_s"] = round(time.time() - stage_start, 2)
+            logger.info(
+                f"Qdrant: {stats['qdrant_vectors']} vectors in {stats['qdrant_time_s']}s"
+            )
+        except Exception as e:
+            logger.error(f"Qdrant build failed: {e}")
+            stats["qdrant_error"] = str(e)
+    else:
+        logger.info("Skipping Qdrant build (--skip-qdrant flag)")
+        stats["qdrant_vectors"] = 0
+
+    # ══════════════════════════════════════════════════════════
+    # STAGE 7: Neo4j Knowledge Graph Build
+    # ══════════════════════════════════════════════════════════
+    if not skip_neo4j:
+        stage_start = time.time()
+        logger.info("")
+        logger.info("=" * 60)
+        logger.info("STAGE 7: Building Neo4j knowledge graph")
+        logger.info("=" * 60)
+
+        try:
+            from ingestion.build_neo4j import build_neo4j_graph
+            neo4j_stats = build_neo4j_graph(
+                sections=sections,
+                entities=entities,
+                cross_refs=cross_refs,
+                act_id=act_id,
+                act_name=act_name,
+                year=year,
+                neo4j_uri=neo4j_uri,
+                neo4j_user=neo4j_user,
+                neo4j_password=neo4j_password,
+            )
+            stats["neo4j_nodes"] = neo4j_stats.get("nodes", 0)
+            stats["neo4j_edges"] = neo4j_stats.get("edges", 0)
+            stats["neo4j_time_s"] = round(time.time() - stage_start, 2)
+            logger.info(
+                f"Neo4j: {stats['neo4j_nodes']} nodes, "
+                f"{stats['neo4j_edges']} edges in {stats['neo4j_time_s']}s"
+            )
+        except Exception as e:
+            logger.error(f"Neo4j build failed: {e}")
+            stats["neo4j_error"] = str(e)
+    else:
+        logger.info("Skipping Neo4j build (--skip-neo4j flag)")
+        stats["neo4j_nodes"] = 0
+        stats["neo4j_edges"] = 0
+
+    # ══════════════════════════════════════════════════════════
+    # STAGE 8: Cross-Store Validation
+    # ══════════════════════════════════════════════════════════
     logger.info("")
     logger.info("=" * 60)
-    logger.info("STAGE 4: Building FAISS index")
-    logger.info("=" * 60)
-
-    faiss_stats = build_faiss_index(
-        sections,
-        index_path=f"{data_dir}/faiss_index.bin",
-        metadata_db=f"{data_dir}/chunk_metadata.db",
-    )
-
-    stats["faiss_chunks"] = faiss_stats.get("total_chunks", 0)
-    stats["faiss_dim"] = faiss_stats.get("embedding_dim", 0)
-    stats["faiss_time_s"] = round(time.time() - stage_start, 2)
-    logger.info(f"FAISS index: {stats['faiss_chunks']} chunks in {stats['faiss_time_s']}s")
-
-    # === Stage 5: NetworkX Graph Build ===
-    stage_start = time.time()
-    logger.info("")
-    logger.info("=" * 60)
-    logger.info("STAGE 5: Building legal knowledge graph")
-    logger.info("=" * 60)
-
-    graph = build_legal_graph(
-        sections=sections,
-        entities=entities,
-        cross_refs=cross_refs,
-        act_id=act_id,
-        act_name=act_name,
-        year=year,
-        output_path=f"{data_dir}/legal_graph.graphml",
-    )
-
-    stats["graph_nodes"] = graph.number_of_nodes()
-    stats["graph_edges"] = graph.number_of_edges()
-    stats["graph_time_s"] = round(time.time() - stage_start, 2)
-    logger.info(f"Graph: {stats['graph_nodes']} nodes, {stats['graph_edges']} edges")
-
-    # === Stage 6: Validation ===
-    logger.info("")
-    logger.info("=" * 60)
-    logger.info("STAGE 6: Validation")
+    logger.info("STAGE 8: Cross-store validation")
     logger.info("=" * 60)
 
     validation = _validate(
         sections_count=len(sections),
-        faiss_chunks=stats["faiss_chunks"],
-        graph_nodes=stats["graph_nodes"],
-        graph_section_nodes=sum(
-            1 for _, d in graph.nodes(data=True)
-            if d.get("node_type") == "Section"
-        ),
-        metadata_db=f"{data_dir}/chunk_metadata.db",
+        chunks_count=len(chunks),
+        qdrant_vectors=stats.get("qdrant_vectors", 0),
+        neo4j_nodes=stats.get("neo4j_nodes", 0),
         act_id=act_id if not skip_db else None,
+        skip_qdrant=skip_qdrant,
+        skip_neo4j=skip_neo4j,
     )
     stats["validation"] = validation
 
-    # === Final Summary ===
+    # ══════════════════════════════════════════════════════════
+    # Final Summary
+    # ══════════════════════════════════════════════════════════
     total_time = round(time.time() - pipeline_start, 2)
     stats["total_time_s"] = total_time
 
@@ -254,11 +322,12 @@ def run_ingestion(
     logger.info("=" * 60)
     logger.info(f"  Act: {act_name} ({year})")
     logger.info(f"  Sections extracted: {stats['sections_count']}")
+    logger.info(f"  Chunks created: {stats['chunks_count']}")
     logger.info(f"  Entities extracted: {stats['entities_count']}")
     logger.info(f"  Cross-references: {stats['cross_refs_count']}")
-    logger.info(f"  FAISS chunks: {stats['faiss_chunks']}")
-    logger.info(f"  Graph nodes: {stats['graph_nodes']}")
-    logger.info(f"  Graph edges: {stats['graph_edges']}")
+    logger.info(f"  Qdrant vectors: {stats.get('qdrant_vectors', 'skipped')}")
+    logger.info(f"  Neo4j nodes: {stats.get('neo4j_nodes', 'skipped')}")
+    logger.info(f"  Neo4j edges: {stats.get('neo4j_edges', 'skipped')}")
     logger.info(f"  Total time: {total_time}s")
     logger.info(f"  Validation: {'PASS ✓' if validation['passed'] else 'FAIL ✗'}")
 
@@ -271,49 +340,39 @@ def run_ingestion(
 
 def _validate(
     sections_count: int,
-    faiss_chunks: int,
-    graph_nodes: int,
-    graph_section_nodes: int,
-    metadata_db: str,
+    chunks_count: int,
+    qdrant_vectors: int,
+    neo4j_nodes: int,
     act_id: str = None,
+    skip_qdrant: bool = False,
+    skip_neo4j: bool = False,
 ) -> dict:
     """
     Validate consistency across data stores.
 
     Checks:
-    - FAISS chunks >= sections (each section produces 1+ chunks)
-    - Graph section nodes == sections
-    - SQLite metadata rows == FAISS chunks
+    - Qdrant vectors == chunks
+    - Neo4j has at least sections_count + 1 (act node) nodes
+    - PostgreSQL section count == extracted sections
     """
     issues = []
 
-    # Check: FAISS should have at least as many chunks as sections
-    if faiss_chunks < sections_count:
-        issues.append(
-            f"FAISS chunks ({faiss_chunks}) < sections ({sections_count}) — data loss"
-        )
-
-    # Check: Graph section nodes should match extracted sections
-    if graph_section_nodes != sections_count:
-        issues.append(
-            f"Graph section nodes ({graph_section_nodes}) != "
-            f"extracted sections ({sections_count})"
-        )
-
-    # Check: SQLite metadata should match FAISS count
-    try:
-        conn = sqlite3.connect(metadata_db)
-        sqlite_count = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-        conn.close()
-
-        if sqlite_count != faiss_chunks:
+    # Qdrant should have exactly as many vectors as chunks
+    if not skip_qdrant:
+        if qdrant_vectors != chunks_count:
             issues.append(
-                f"SQLite chunks ({sqlite_count}) != FAISS chunks ({faiss_chunks})"
+                f"Qdrant vectors ({qdrant_vectors}) != chunks ({chunks_count})"
             )
-    except Exception as e:
-        issues.append(f"SQLite validation failed: {e}")
 
-    # Check: PostgreSQL section count should match extracted sections
+    # Neo4j should have at least sections + 1 (act node) nodes
+    if not skip_neo4j:
+        min_expected = sections_count + 1  # sections + act node
+        if neo4j_nodes < min_expected:
+            issues.append(
+                f"Neo4j nodes ({neo4j_nodes}) < expected minimum ({min_expected})"
+            )
+
+    # PostgreSQL section count
     if act_id:
         try:
             from ingestion.db_writer import get_postgres_counts
@@ -332,15 +391,15 @@ def _validate(
         "passed": len(issues) == 0,
         "issues": issues,
         "sections_count": sections_count,
-        "faiss_chunks": faiss_chunks,
-        "graph_nodes": graph_nodes,
-        "graph_section_nodes": graph_section_nodes,
+        "chunks_count": chunks_count,
+        "qdrant_vectors": qdrant_vectors,
+        "neo4j_nodes": neo4j_nodes,
     }
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="LegAI Ingestion Pipeline — Ingest legislation into vector + graph stores"
+        description="LegAI Enterprise Ingestion — Ingest legislation into Qdrant + Neo4j + PostgreSQL"
     )
     parser.add_argument(
         "--file", required=True,
@@ -372,7 +431,39 @@ def main():
     )
     parser.add_argument(
         "--skip-db", action="store_true",
-        help="Skip PostgreSQL write (run without database)"
+        help="Skip PostgreSQL write"
+    )
+    parser.add_argument(
+        "--skip-qdrant", action="store_true",
+        help="Skip Qdrant vector index build"
+    )
+    parser.add_argument(
+        "--skip-neo4j", action="store_true",
+        help="Skip Neo4j graph build"
+    )
+    parser.add_argument(
+        "--qdrant-url", default="http://localhost:6333",
+        help="Qdrant server URL"
+    )
+    parser.add_argument(
+        "--qdrant-collection", default="legal_chunks",
+        help="Qdrant collection name"
+    )
+    parser.add_argument(
+        "--neo4j-uri", default="bolt://localhost:7687",
+        help="Neo4j Bolt URI"
+    )
+    parser.add_argument(
+        "--neo4j-user", default="neo4j",
+        help="Neo4j username"
+    )
+    parser.add_argument(
+        "--neo4j-password", default="legai_password",
+        help="Neo4j password"
+    )
+    parser.add_argument(
+        "--max-chunk-chars", type=int, default=2000,
+        help="Maximum characters per chunk before splitting"
     )
 
     args = parser.parse_args()
@@ -398,6 +489,14 @@ def main():
         data_dir=args.data_dir,
         skip_entities=args.skip_entities,
         skip_db=args.skip_db,
+        skip_qdrant=args.skip_qdrant,
+        skip_neo4j=args.skip_neo4j,
+        qdrant_url=args.qdrant_url,
+        qdrant_collection=args.qdrant_collection,
+        neo4j_uri=args.neo4j_uri,
+        neo4j_user=args.neo4j_user,
+        neo4j_password=args.neo4j_password,
+        max_chunk_chars=args.max_chunk_chars,
     )
 
     # Save stats to JSON

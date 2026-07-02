@@ -3,24 +3,23 @@ FastAPI application entry point for the Legislative Intelligence Platform.
 
 Provides:
   - CORS middleware for frontend access
-  - Lifespan handler to verify DB connection on startup
+  - Lifespan handler to verify DB + Qdrant + Neo4j on startup
   - GET /health endpoint with component status checks
   - Router includes for search, qa, amendments, compliance, admin
 """
 
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime
-from pathlib import Path
+from datetime import datetime, timezone
 
+import httpx
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from backend.app.config import get_settings
-from backend.app.database import engine, get_db, Base
-from backend.app.models.schemas import HealthResponse
+from backend.app.config import get_settings, get_pipeline_config
+from backend.app.database import engine, get_db
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -31,11 +30,13 @@ async def lifespan(app: FastAPI):
     """
     Application lifespan handler.
 
-    On startup: verify database connection and log component status.
+    On startup: verify PostgreSQL, Qdrant, and Neo4j connections.
     On shutdown: dispose engine connections.
     """
     # --- Startup ---
     logger.info("Starting Legislative Intelligence Platform API...")
+    pipeline_cfg = get_pipeline_config()
+    logger.info(f"Pipeline config loaded: {len(pipeline_cfg)} sections")
 
     # Verify PostgreSQL connection
     try:
@@ -46,21 +47,29 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"✗ PostgreSQL connection failed: {e}")
 
-    # Check FAISS index
-    faiss_path = Path(settings.FAISS_INDEX_PATH)
-    if faiss_path.exists():
-        size_mb = faiss_path.stat().st_size / (1024 * 1024)
-        logger.info(f"✓ FAISS index found ({size_mb:.1f} MB)")
-    else:
-        logger.warning(f"✗ FAISS index not found at {faiss_path}")
+    # Verify Qdrant connection
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(f"{settings.QDRANT_URL}/healthz", timeout=5.0)
+            if resp.status_code == 200:
+                logger.info("✓ Qdrant connection verified")
+            else:
+                logger.warning(f"✗ Qdrant returned status {resp.status_code}")
+    except Exception as e:
+        logger.warning(f"✗ Qdrant connection failed: {e}")
 
-    # Check graph
-    graph_path = Path(settings.GRAPH_PATH)
-    if graph_path.exists():
-        size_kb = graph_path.stat().st_size / 1024
-        logger.info(f"✓ Legal graph found ({size_kb:.0f} KB)")
-    else:
-        logger.warning(f"✗ Legal graph not found at {graph_path}")
+    # Verify Neo4j connection
+    try:
+        from neo4j import GraphDatabase
+        driver = GraphDatabase.driver(
+            settings.NEO4J_URI,
+            auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
+        )
+        driver.verify_connectivity()
+        driver.close()
+        logger.info("✓ Neo4j connection verified")
+    except Exception as e:
+        logger.warning(f"✗ Neo4j connection failed: {e}")
 
     yield
 
@@ -75,11 +84,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Legislative Intelligence Platform",
     description=(
-        "Intelligence layer over Indian legislation. "
-        "Hybrid retrieval (FAISS + PostgreSQL + NetworkX) with "
-        "multi-LLM verification pipeline."
+        "Enterprise RAG intelligence layer over Indian legislation. "
+        "Hybrid retrieval (Qdrant + PostgreSQL + Neo4j) with "
+        "LangGraph orchestration and deterministic citation verification."
     ),
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -95,13 +104,12 @@ app.add_middleware(
 
 # --- Health Check ---
 
-@app.get("/health", response_model=HealthResponse, tags=["System"])
+@app.get("/health", tags=["System"])
 def health_check(db: Session = Depends(get_db)):
     """
     System health check.
 
-    Verifies connectivity to PostgreSQL, existence of FAISS index,
-    and existence of NetworkX graph file.
+    Verifies connectivity to PostgreSQL, Qdrant, and Neo4j.
     """
     # Check PostgreSQL
     db_status = "unhealthy"
@@ -111,34 +119,55 @@ def health_check(db: Session = Depends(get_db)):
     except Exception as e:
         db_status = f"unhealthy: {e}"
 
-    # Check FAISS index
-    faiss_path = Path(settings.FAISS_INDEX_PATH)
-    faiss_status = "healthy" if faiss_path.exists() else "not_found"
+    # Check Qdrant
+    qdrant_status = "unhealthy"
+    try:
+        import httpx as _httpx
+        resp = _httpx.get(f"{settings.QDRANT_URL}/healthz", timeout=5.0)
+        qdrant_status = "healthy" if resp.status_code == 200 else f"status_{resp.status_code}"
+    except Exception as e:
+        qdrant_status = f"unhealthy: {e}"
 
-    # Check graph
-    graph_path = Path(settings.GRAPH_PATH)
-    graph_status = "healthy" if graph_path.exists() else "not_found"
+    # Check Neo4j
+    neo4j_status = "unhealthy"
+    try:
+        from neo4j import GraphDatabase
+        driver = GraphDatabase.driver(
+            settings.NEO4J_URI,
+            auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
+        )
+        driver.verify_connectivity()
+        driver.close()
+        neo4j_status = "healthy"
+    except Exception as e:
+        neo4j_status = f"unhealthy: {e}"
 
     # Overall status
-    if db_status == "healthy" and faiss_status == "healthy" and graph_status == "healthy":
+    all_healthy = all(s == "healthy" for s in [db_status, qdrant_status, neo4j_status])
+    db_healthy = db_status == "healthy"
+
+    if all_healthy:
         overall = "healthy"
-    elif db_status == "healthy":
+    elif db_healthy:
         overall = "degraded"
     else:
         overall = "unhealthy"
 
-    return HealthResponse(
-        status=overall,
-        database=db_status,
-        faiss_index=faiss_status,
-        graph=graph_status,
-        timestamp=datetime.utcnow(),
-    )
+    return {
+        "status": overall,
+        "database": db_status,
+        "qdrant": qdrant_status,
+        "neo4j": neo4j_status,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
 
 
-# --- Routers (stubs for now, will be filled in Week 3+) ---
-# from backend.app.routers import search, qa, amendments, compliance, admin
-# app.include_router(search.router, prefix="/v1", tags=["Search"])
+# --- Routers ---
+from backend.app.routers import search
+app.include_router(search.router, prefix="/v1", tags=["Search"])
+
+# TODO: Wire up after Phase 5 implementation
+# from backend.app.routers import qa, amendments, compliance, admin
 # app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
 # app.include_router(amendments.router, prefix="/v1", tags=["Amendments"])
 # app.include_router(compliance.router, prefix="/v1", tags=["Compliance"])
@@ -147,10 +176,11 @@ def health_check(db: Session = Depends(get_db)):
 
 @app.get("/", tags=["System"])
 def root():
-    """API root — redirect to docs."""
+    """API root — service info."""
     return {
         "name": "Legislative Intelligence Platform",
-        "version": "0.1.0",
+        "version": "0.2.0",
+        "architecture": "Enterprise RAG (Qdrant + Neo4j + LangGraph)",
         "docs": "/docs",
         "health": "/health",
     }
