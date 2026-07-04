@@ -52,3 +52,8 @@ We successfully completed the ingestion of all pending acts and implemented the 
 - **Week 4 (Q&A Generation)**: Implement generation agents (`rag_qa.py`, router) using Ollama to answer questions based on the retrieved context.
 - **Week 5 (Advanced Agents)**: Implement compliance and amendment tracking agents.
 - **Week 6 (Admin & Polish)**: Build the ingestion admin UI and finalize the platform.
+
+## Phase 2 - Retrieval Layer Replacement
+- **Date**: 2026-07-04
+- **Status**: Completed
+- **Details**: Implemented Qdrant semantic search, Neo4j structural search, cross-encoder reranking, integrated with PostgreSQL and updated the router to use RRF merging.
