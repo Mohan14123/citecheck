@@ -140,7 +140,8 @@ class SearchResult(BaseModel):
     chapter: Optional[str] = None
     text: str
     score: float = Field(..., description="Relevance score (higher = more relevant)")
-    source: str = Field(..., description="Retrieval source: faiss | postgres | graph")
+    source: str = Field(..., description="Retrieval source: qdrant | postgres | neo4j")
+    reranker_score: Optional[float] = Field(None, description="Cross-encoder reranker score (if reranking enabled)")
 
 
 class SearchResponse(BaseModel):
@@ -159,6 +160,6 @@ class HealthResponse(BaseModel):
     """Health check response showing system component status."""
     status: str = Field(..., description="Overall status: healthy | degraded | unhealthy")
     database: str = Field(..., description="PostgreSQL connection status")
-    faiss_index: str = Field(..., description="FAISS index status")
-    graph: str = Field(..., description="NetworkX graph status")
+    qdrant: str = Field(..., description="Qdrant vector store status")
+    neo4j: str = Field(..., description="Neo4j knowledge graph status")
     timestamp: datetime
