@@ -163,3 +163,40 @@ class HealthResponse(BaseModel):
     qdrant: str = Field(..., description="Qdrant vector store status")
     neo4j: str = Field(..., description="Neo4j knowledge graph status")
     timestamp: datetime
+
+
+# ============================================================
+# Q&A Schemas (LangGraph Pipeline Output Contract)
+# ============================================================
+
+class QARequest(BaseModel):
+    """Request schema for the Q&A endpoint."""
+    query: str = Field(..., min_length=1, description="Natural language legal question")
+    filters: Optional[dict] = Field(None, description="Optional metadata filters (act_id, year, chapter)")
+
+
+class QACitation(BaseModel):
+    """A single verified citation from the LLM response."""
+    chunk_id: str = Field(..., description="ID of the cited chunk from context")
+    section_id: str = Field("", description="Parent section ID")
+    act_id: str = Field("", description="Parent act ID")
+    section_number: Optional[str] = Field(None, description="Section number, e.g. '185'")
+    section_title: Optional[str] = Field(None, description="Section title text")
+    quote: Optional[str] = Field(None, description="Relevant quoted text from the section")
+    relevance_score: Optional[float] = Field(None, description="Reranker or retrieval score")
+
+
+class QAResponse(BaseModel):
+    """
+    Response schema for the Q&A endpoint.
+
+    Implements the strict JSON output contract (rules.md §7):
+    answer text, verified citations array, verified boolean, metadata.
+    """
+    query: str = Field(..., description="Original user query")
+    intent: str = Field(..., description="Classified intent: qa | compliance | amendment | search")
+    answer: str = Field(..., description="LLM-generated answer based on retrieved context")
+    citations: list[QACitation] = Field(default_factory=list, description="Verified source citations")
+    verified: bool = Field(..., description="True if all citations passed verification")
+    confidence_score: float = Field(..., ge=0, le=1, description="Multi-signal confidence (0.0-1.0)")
+    processing_metadata: dict = Field(default_factory=dict, description="Timing, model, retrieval counts")
