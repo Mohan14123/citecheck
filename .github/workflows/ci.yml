@@ -1,0 +1,150 @@
+# ══════════════════════════════════════════════════════════════
+# Legislative Intelligence Platform — CI Pipeline
+# ══════════════════════════════════════════════════════════════
+# Runs on push/PR to main and develop branches.
+# Tests are unit-level with mocked external dependencies.
+# No Docker services needed (Qdrant, Neo4j, PostgreSQL, Ollama
+# are all mocked in conftest.py).
+# ══════════════════════════════════════════════════════════════
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  # ── Job 1: Lint ──────────────────────────────────────────────
+  lint:
+    name: Lint (Ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Ruff
+        run: pip install ruff
+
+      - name: Run Ruff check
+        run: ruff check backend/ ingestion/ --output-format=github
+
+      - name: Run Ruff format check
+        run: ruff format --check backend/ ingestion/
+
+  # ── Job 2: Test ──────────────────────────────────────────────
+  test:
+    name: Test (pytest)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install pytest pytest-cov
+
+      - name: Create .env file
+        run: cp .env.example .env
+
+      - name: Run tests
+        run: |
+          python -m pytest backend/tests/ -v \
+            --tb=short \
+            --co -q 2>/dev/null || true
+          python -m pytest backend/tests/ -v \
+            --tb=short \
+            --junitxml=test-results.xml \
+            --cov=backend/app \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DATABASE_URL: "postgresql://test:test@localhost:5432/test_db"
+          QDRANT_URL: "http://localhost:6333"
+          NEO4J_URI: "bolt://localhost:7687"
+          OLLAMA_BASE_URL: "http://localhost:11434"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results.xml
+            coverage.xml
+
+  # ── Job 3: Build Check ──────────────────────────────────────
+  build-check:
+    name: Build Check (imports)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Create .env file
+        run: cp .env.example .env
+
+      - name: Verify critical imports
+        run: |
+          python -c "from backend.app.config import get_settings, get_pipeline_config; print('✓ config')"
+          python -c "from backend.app.graph.state import PipelineState, Citation; print('✓ state')"
+          python -c "from backend.app.graph.workflow import build_qa_graph; print('✓ workflow')"
+          python -c "from backend.app.graph.nodes.intent import intent_node; print('✓ intent')"
+          python -c "from backend.app.graph.nodes.fusion import fusion_node; print('✓ fusion')"
+          python -c "from backend.app.graph.nodes.rerank import rerank_node; print('✓ rerank')"
+          python -c "from backend.app.graph.nodes.reasoning import reasoning_node; print('✓ reasoning')"
+          python -c "from backend.app.graph.nodes.verify import verify_node, should_retry; print('✓ verify')"
+          python -c "from backend.app.graph.nodes.format import format_node; print('✓ format')"
+          python -c "from backend.app.agents.reasoning import OllamaReasoner; print('✓ OllamaReasoner')"
+          python -c "from backend.app.agents.citation_verification import verify_citations; print('✓ citation_verification')"
+          python -c "from backend.app.retrieval.rrf_merge import merge_results; print('✓ rrf_merge')"
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DATABASE_URL: "postgresql://test:test@localhost:5432/test_db"
+          QDRANT_URL: "http://localhost:6333"
+          NEO4J_URI: "bolt://localhost:7687"
+          OLLAMA_BASE_URL: "http://localhost:11434"
+
+      - name: Compile graph
+        run: |
+          python -c "
+          from backend.app.graph.workflow import build_qa_graph
+          graph = build_qa_graph()
+          print(f'✓ Graph compiled with {len(graph.nodes)} nodes')
+          "
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DATABASE_URL: "postgresql://test:test@localhost:5432/test_db"
+          QDRANT_URL: "http://localhost:6333"
+          NEO4J_URI: "bolt://localhost:7687"
+          OLLAMA_BASE_URL: "http://localhost:11434"
