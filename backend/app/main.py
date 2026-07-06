@@ -163,12 +163,12 @@ def health_check(db: Session = Depends(get_db)):
 
 
 # --- Routers ---
-from backend.app.routers import search
+from backend.app.routers import search, qa
 app.include_router(search.router, prefix="/v1", tags=["Search"])
+app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
 
 # TODO: Wire up after Phase 5 implementation
-# from backend.app.routers import qa, amendments, compliance, admin
-# app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
+# from backend.app.routers import amendments, compliance, admin
 # app.include_router(amendments.router, prefix="/v1", tags=["Amendments"])
 # app.include_router(compliance.router, prefix="/v1", tags=["Compliance"])
 # app.include_router(admin.router, prefix="/v1/admin", tags=["Admin"])
