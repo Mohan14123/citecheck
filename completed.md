@@ -57,3 +57,8 @@ We successfully completed the ingestion of all pending acts and implemented the 
 - **Date**: 2026-07-04
 - **Status**: Completed
 - **Details**: Implemented Qdrant semantic search, Neo4j structural search, cross-encoder reranking, integrated with PostgreSQL and updated the router to use RRF merging.
+
+## Phase 3 & 4 - LangGraph Orchestration & Generation Agents
+- **Date**: 2026-07-06
+- **Status**: Completed
+- **Details**: Implemented LangGraph StateGraph connecting retrieval, fusion, reranking, generation, citation verification, and output formatting. Fixed v0.4 graph collision bugs. Built a comprehensive test suite (120 passing tests) masking external dependencies. Added CI/CD pipeline via GitHub Actions.
