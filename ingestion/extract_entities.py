@@ -34,11 +34,12 @@ except ImportError:
 @dataclass
 class LegalEntity:
     """Represents an extracted legal entity from a section."""
-    text: str           # The matched text span
-    label: str          # OBLIGATION | PENALTY | AUTHORITY | CROSS_REF
-    section_id: str     # ID of the section this entity was found in
-    start_char: int     # Character offset start within section text
-    end_char: int       # Character offset end within section text
+
+    text: str  # The matched text span
+    label: str  # OBLIGATION | PENALTY | AUTHORITY | CROSS_REF
+    section_id: str  # ID of the section this entity was found in
+    start_char: int  # Character offset start within section text
+    end_char: int  # Character offset end within section text
 
 
 # --- Custom Legal Patterns for EntityRuler ---
@@ -55,15 +56,15 @@ LEGAL_PATTERNS = [
             {"LOWER": "the", "OP": "?"},
             {"IS_TITLE": True, "OP": "+"},
             {"LOWER": "act"},
-        ]
+        ],
     },
     # "section 185"
     {
         "label": "CROSS_REF",
         "pattern": [
             {"LOWER": {"IN": ["section", "sub-section"]}},
-            {"TEXT": {"REGEX": r"^\d+[A-Z]?$"}}
-        ]
+            {"TEXT": {"REGEX": r"^\d+[A-Z]?$"}},
+        ],
     },
     # "under this Act"
     {
@@ -72,7 +73,7 @@ LEGAL_PATTERNS = [
             {"LOWER": "under"},
             {"LOWER": "this"},
             {"LOWER": "act"},
-        ]
+        ],
     },
     # "referred to in section X"
     {
@@ -82,8 +83,8 @@ LEGAL_PATTERNS = [
             {"LOWER": "to"},
             {"LOWER": "in"},
             {"LOWER": "section"},
-            {"TEXT": {"REGEX": r"^\d+[A-Z]?$"}}
-        ]
+            {"TEXT": {"REGEX": r"^\d+[A-Z]?$"}},
+        ],
     },
     # "clause (a) of section X"
     {
@@ -95,10 +96,9 @@ LEGAL_PATTERNS = [
             {"TEXT": ")"},
             {"LOWER": "of"},
             {"LOWER": "section"},
-            {"TEXT": {"REGEX": r"^\d+[A-Z]?$"}}
-        ]
+            {"TEXT": {"REGEX": r"^\d+[A-Z]?$"}},
+        ],
     },
-
     # === PENALTIES ===
     # "punishable with fine"
     {
@@ -106,8 +106,8 @@ LEGAL_PATTERNS = [
         "pattern": [
             {"LOWER": "punishable"},
             {"LOWER": "with"},
-            {"LOWER": {"IN": ["fine", "imprisonment"]}}
-        ]
+            {"LOWER": {"IN": ["fine", "imprisonment"]}},
+        ],
     },
     # "shall be liable to a penalty"
     {
@@ -116,8 +116,8 @@ LEGAL_PATTERNS = [
             {"LOWER": "liable"},
             {"LOWER": "to"},
             {"LOWER": {"IN": ["a", "the"]}, "OP": "?"},
-            {"LOWER": {"IN": ["penalty", "fine", "punishment"]}}
-        ]
+            {"LOWER": {"IN": ["penalty", "fine", "punishment"]}},
+        ],
     },
     # "not exceeding X rupees"
     {
@@ -127,8 +127,8 @@ LEGAL_PATTERNS = [
             {"LOWER": {"IN": ["exceeding", "less"]}},
             {"LOWER": "than", "OP": "?"},
             {"IS_DIGIT": True, "OP": "+"},
-            {"LOWER": {"IN": ["rupees", "lakh", "crore"]}, "OP": "?"}
-        ]
+            {"LOWER": {"IN": ["rupees", "lakh", "crore"]}, "OP": "?"},
+        ],
     },
     # "imprisonment for a term"
     {
@@ -138,30 +138,17 @@ LEGAL_PATTERNS = [
             {"LOWER": "for"},
             {"LOWER": "a"},
             {"LOWER": "term"},
-        ]
+        ],
     },
-
     # === AUTHORITIES ===
+    {"label": "AUTHORITY", "pattern": [{"LOWER": "central"}, {"LOWER": "government"}]},
+    {"label": "AUTHORITY", "pattern": [{"LOWER": "state"}, {"LOWER": "government"}]},
     {
         "label": "AUTHORITY",
-        "pattern": [{"LOWER": "central"}, {"LOWER": "government"}]
+        "pattern": [{"LOWER": "registrar"}, {"LOWER": "of"}, {"LOWER": "companies"}],
     },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"LOWER": "state"}, {"LOWER": "government"}]
-    },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"LOWER": "registrar"}, {"LOWER": "of"}, {"LOWER": "companies"}]
-    },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"LOWER": "registrar"}]
-    },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"LOWER": "tribunal"}]
-    },
+    {"label": "AUTHORITY", "pattern": [{"LOWER": "registrar"}]},
+    {"label": "AUTHORITY", "pattern": [{"LOWER": "tribunal"}]},
     {
         "label": "AUTHORITY",
         "pattern": [
@@ -169,12 +156,9 @@ LEGAL_PATTERNS = [
             {"LOWER": "and"},
             {"LOWER": "exchange"},
             {"LOWER": "board"},
-        ]
+        ],
     },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"LOWER": "sebi"}]
-    },
+    {"label": "AUTHORITY", "pattern": [{"LOWER": "sebi"}]},
     {
         "label": "AUTHORITY",
         "pattern": [
@@ -182,12 +166,9 @@ LEGAL_PATTERNS = [
             {"LOWER": "bank"},
             {"LOWER": "of"},
             {"LOWER": "india"},
-        ]
+        ],
     },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"TEXT": "RBI"}]
-    },
+    {"label": "AUTHORITY", "pattern": [{"TEXT": "RBI"}]},
     {
         "label": "AUTHORITY",
         "pattern": [
@@ -195,29 +176,23 @@ LEGAL_PATTERNS = [
             {"LOWER": "company"},
             {"LOWER": "law"},
             {"LOWER": "tribunal"},
-        ]
+        ],
     },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"TEXT": "NCLT"}]
-    },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"TEXT": "NCLAT"}]
-    },
+    {"label": "AUTHORITY", "pattern": [{"TEXT": "NCLT"}]},
+    {"label": "AUTHORITY", "pattern": [{"TEXT": "NCLAT"}]},
     {
         "label": "AUTHORITY",
         "pattern": [
             {"LOWER": "company"},
             {"LOWER": "liquidator"},
-        ]
+        ],
     },
     {
         "label": "AUTHORITY",
         "pattern": [
             {"LOWER": "official"},
             {"LOWER": "liquidator"},
-        ]
+        ],
     },
     {
         "label": "AUTHORITY",
@@ -226,22 +201,30 @@ LEGAL_PATTERNS = [
             {"LOWER": "fraud"},
             {"LOWER": "investigation"},
             {"LOWER": "office"},
-        ]
+        ],
     },
-    {
-        "label": "AUTHORITY",
-        "pattern": [{"TEXT": "SFIO"}]
-    },
-
+    {"label": "AUTHORITY", "pattern": [{"TEXT": "SFIO"}]},
     # === OBLIGATIONS ===
     # "shall" obligations — the core obligation marker in Indian law
     {
         "label": "OBLIGATION",
         "pattern": [
-            {"LOWER": {"IN": ["company", "director", "person", "board", "auditor", "member"]}, "OP": "?"},
+            {
+                "LOWER": {
+                    "IN": [
+                        "company",
+                        "director",
+                        "person",
+                        "board",
+                        "auditor",
+                        "member",
+                    ]
+                },
+                "OP": "?",
+            },
             {"LOWER": "shall"},
             {"LOWER": "not", "OP": "?"},
-        ]
+        ],
     },
     # "is required to"
     {
@@ -250,7 +233,7 @@ LEGAL_PATTERNS = [
             {"LOWER": "is"},
             {"LOWER": "required"},
             {"LOWER": "to"},
-        ]
+        ],
     },
     # "every company shall"
     {
@@ -259,7 +242,7 @@ LEGAL_PATTERNS = [
             {"LOWER": "every"},
             {"LOWER": {"IN": ["company", "director", "person", "auditor"]}},
             {"LOWER": "shall"},
-        ]
+        ],
     },
     # "it shall be the duty"
     {
@@ -269,7 +252,7 @@ LEGAL_PATTERNS = [
             {"LOWER": "be"},
             {"LOWER": "the"},
             {"LOWER": "duty"},
-        ]
+        ],
     },
     # "no company shall" (prohibition — a type of obligation)
     {
@@ -278,7 +261,7 @@ LEGAL_PATTERNS = [
             {"LOWER": "no"},
             {"LOWER": {"IN": ["company", "director", "person", "auditor"]}},
             {"LOWER": "shall"},
-        ]
+        ],
     },
 ]
 
@@ -334,15 +317,23 @@ def extract_entities(
 
     # Process in batches for memory efficiency
     for batch_start in range(0, len(sections), batch_size):
-        batch = sections[batch_start:batch_start + batch_size]
+        batch = sections[batch_start : batch_start + batch_size]
         texts = [s.full_text for s in batch]
 
         # Use nlp.pipe for efficient batch processing
         for doc, section in zip(nlp.pipe(texts, batch_size=batch_size), batch):
             for ent in doc.ents:
                 # Only keep our custom labels + useful built-in ones
-                if ent.label_ in ("OBLIGATION", "PENALTY", "AUTHORITY", "CROSS_REF",
-                                  "DATE", "MONEY", "ORG", "LAW"):
+                if ent.label_ in (
+                    "OBLIGATION",
+                    "PENALTY",
+                    "AUTHORITY",
+                    "CROSS_REF",
+                    "DATE",
+                    "MONEY",
+                    "ORG",
+                    "LAW",
+                ):
                     entity = LegalEntity(
                         text=ent.text,
                         label=ent.label_,
@@ -395,23 +386,27 @@ def extract_cross_references_regex(
     for section in sections:
         # External cross-references
         for match in cross_ref_pattern.finditer(section.full_text):
-            refs.append({
-                "source_section_id": section.id,
-                "target_section_number": match.group(1),
-                "target_act_name": match.group(2).strip(),
-                "type": "external",
-            })
+            refs.append(
+                {
+                    "source_section_id": section.id,
+                    "target_section_number": match.group(1),
+                    "target_act_name": match.group(2).strip(),
+                    "type": "external",
+                }
+            )
 
         # Internal self-references (section X of this Act)
         for match in self_ref_pattern.finditer(section.full_text):
             target_num = match.group(1)
             if target_num != section.number:  # Don't self-reference
-                refs.append({
-                    "source_section_id": section.id,
-                    "target_section_number": target_num,
-                    "target_act_name": section.act_id,
-                    "type": "internal",
-                })
+                refs.append(
+                    {
+                        "source_section_id": section.id,
+                        "target_section_number": target_num,
+                        "target_act_name": section.act_id,
+                        "type": "internal",
+                    }
+                )
 
     logger.info(f"Regex cross-reference extraction: {len(refs)} references found")
     return refs
@@ -427,6 +422,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
 
     from pathlib import Path
+
     text = Path(sys.argv[1]).read_text(encoding="utf-8")
     act_id = sys.argv[2]
 
@@ -451,4 +447,6 @@ if __name__ == "__main__":
     print("\n--- Cross-references (regex) ---\n")
     refs = extract_cross_references_regex(sections)
     for r in refs[:20]:
-        print(f"  {r['source_section_id']} -> Section {r['target_section_number']} of {r['target_act_name']}")
+        print(
+            f"  {r['source_section_id']} -> Section {r['target_section_number']} of {r['target_act_name']}"
+        )

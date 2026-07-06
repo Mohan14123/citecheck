@@ -170,7 +170,9 @@ def _create_penalty_edges(tx, entities: list[LegalEntity]):
         )
 
 
-def _create_reference_edges(tx, cross_refs: list[dict], sections: list[SectionData], act_id: str):
+def _create_reference_edges(
+    tx, cross_refs: list[dict], sections: list[SectionData], act_id: str
+):
     """
     Create REFERENCES edges between sections based on cross-reference extraction.
 
@@ -268,13 +270,13 @@ def build_neo4j_graph(
             # Create Section nodes (batch for performance)
             batch_size = 100
             for i in range(0, len(sections), batch_size):
-                batch = sections[i:i + batch_size]
+                batch = sections[i : i + batch_size]
                 session.execute_write(_create_section_nodes, batch, act_id)
             logger.info(f"✓ Created {len(sections)} Section nodes")
 
             # Create CONTAINS edges
             for i in range(0, len(sections), batch_size):
-                batch = sections[i:i + batch_size]
+                batch = sections[i : i + batch_size]
                 session.execute_write(_create_contains_edges, batch, act_id)
             logger.info(f"✓ Created {len(sections)} CONTAINS edges")
 
@@ -282,17 +284,23 @@ def build_neo4j_graph(
             authority_count = len([e for e in entities if e.label == "AUTHORITY"])
             if authority_count > 0:
                 session.execute_write(_create_authority_nodes_and_edges, entities)
-                logger.info(f"✓ Created Authority nodes + ENFORCED_BY edges ({authority_count} entities)")
+                logger.info(
+                    f"✓ Created Authority nodes + ENFORCED_BY edges ({authority_count} entities)"
+                )
 
             # Create Penalty nodes and IMPOSES edges
             penalty_count = len([e for e in entities if e.label == "PENALTY"])
             if penalty_count > 0:
                 session.execute_write(_create_penalty_edges, entities)
-                logger.info(f"✓ Created Penalty nodes + IMPOSES edges ({penalty_count} entities)")
+                logger.info(
+                    f"✓ Created Penalty nodes + IMPOSES edges ({penalty_count} entities)"
+                )
 
             # Create REFERENCES edges from cross-references
             if cross_refs:
-                session.execute_write(_create_reference_edges, cross_refs, sections, act_id)
+                session.execute_write(
+                    _create_reference_edges, cross_refs, sections, act_id
+                )
 
             # Get final counts
             result = session.run(
@@ -347,7 +355,9 @@ if __name__ == "__main__":
         datefmt="%H:%M:%S",
     )
 
-    parser = argparse.ArgumentParser(description="Build Neo4j graph from a legislation file")
+    parser = argparse.ArgumentParser(
+        description="Build Neo4j graph from a legislation file"
+    )
     parser.add_argument("--file", required=True, help="Path to markdown/pdf file")
     parser.add_argument("--act-id", required=True, help="Act identifier slug")
     parser.add_argument("--act-name", required=True, help="Human-readable Act name")
@@ -359,7 +369,10 @@ if __name__ == "__main__":
 
     from ingestion.parse_markdown import parse_markdown
     from ingestion.extract_hierarchy import extract_hierarchy
-    from ingestion.extract_entities import extract_entities, extract_cross_references_regex
+    from ingestion.extract_entities import (
+        extract_entities,
+        extract_cross_references_regex,
+    )
 
     raw_text = parse_markdown(args.file)
     sections = extract_hierarchy(raw_text, args.act_id, args.act_name, args.year)

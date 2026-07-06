@@ -290,15 +290,19 @@ class OllamaReasoner:
             normalized_citations = []
             for c in citations:
                 if isinstance(c, dict) and c.get("chunk_id"):
-                    normalized_citations.append({
-                        "chunk_id": c["chunk_id"],
-                        "quote": c.get("quote", ""),
-                    })
+                    normalized_citations.append(
+                        {
+                            "chunk_id": c["chunk_id"],
+                            "quote": c.get("quote", ""),
+                        }
+                    )
                 elif isinstance(c, str):
-                    normalized_citations.append({
-                        "chunk_id": c,
-                        "quote": "",
-                    })
+                    normalized_citations.append(
+                        {
+                            "chunk_id": c,
+                            "quote": "",
+                        }
+                    )
 
             return {
                 "answer": answer,
@@ -355,7 +359,7 @@ class OllamaReasoner:
                 response.raise_for_status()
 
             result = response.json()
-            raw = result.get("response", "").strip().lower().strip('"\'')
+            raw = result.get("response", "").strip().lower().strip("\"'")
             elapsed = round((time.time() - start) * 1000, 1)
 
             logger.info(f"Intent classification: '{raw}' in {elapsed}ms")
@@ -420,7 +424,9 @@ class OllamaReasoner:
                 logger.info(f"Query rewritten: '{query}' → '{rewritten}'")
                 return rewritten
 
-            logger.warning("Query rewriting produced empty/oversized result, using original")
+            logger.warning(
+                "Query rewriting produced empty/oversized result, using original"
+            )
             return query
 
         except Exception as e:

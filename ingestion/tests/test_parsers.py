@@ -5,6 +5,7 @@ from unittest.mock import patch
 from ingestion.parse_markdown import parse_markdown
 from ingestion.parse_pdf import parse_pdf
 
+
 def test_parse_markdown(tmp_path):
     """Test that the markdown parser correctly strips formatting but keeps structure."""
     md_content = """# CHAPTER I
@@ -34,8 +35,8 @@ Code block should be kept but backticks removed.
     assert "---" not in result
 
 
-@patch('ingestion.parse_pdf._extract_with_pdfminer')
-@patch('ingestion.parse_pdf._extract_with_ocr')
+@patch("ingestion.parse_pdf._extract_with_pdfminer")
+@patch("ingestion.parse_pdf._extract_with_ocr")
 def test_parse_pdf_text_based(mock_ocr, mock_pdfminer, tmp_path):
     """Test PDF parsing when pdfminer successfully extracts enough text."""
     # Create a dummy PDF file (doesn't need to be real since we mock extraction)
@@ -53,8 +54,8 @@ def test_parse_pdf_text_based(mock_ocr, mock_pdfminer, tmp_path):
     mock_ocr.assert_not_called()
 
 
-@patch('ingestion.parse_pdf._extract_with_pdfminer')
-@patch('ingestion.parse_pdf._extract_with_ocr')
+@patch("ingestion.parse_pdf._extract_with_pdfminer")
+@patch("ingestion.parse_pdf._extract_with_ocr")
 def test_parse_pdf_scanned(mock_ocr, mock_pdfminer, tmp_path):
     """Test PDF parsing fallback to OCR when pdfminer extracts very little text."""
     pdf_file = tmp_path / "dummy_scanned.pdf"
@@ -74,9 +75,11 @@ def test_parse_pdf_scanned(mock_ocr, mock_pdfminer, tmp_path):
     mock_pdfminer.assert_called_once_with(str(pdf_file))
     mock_ocr.assert_called_once_with(str(pdf_file))
 
+
 def test_parse_markdown_file_not_found():
     with pytest.raises(FileNotFoundError):
         parse_markdown("nonexistent_file.md")
+
 
 def test_parse_pdf_file_not_found():
     with pytest.raises(FileNotFoundError):

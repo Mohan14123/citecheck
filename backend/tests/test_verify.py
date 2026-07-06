@@ -5,7 +5,6 @@ Tests the verify_node LangGraph function and the should_retry conditional
 edge function that drives the citation retry loop.
 """
 
-
 from backend.app.graph.nodes.verify import verify_node, should_retry
 
 
@@ -22,7 +21,9 @@ class TestVerifyNode:
         assert result["verified"] is True
         assert result["invalid_citations"] == []
 
-    def test_invalid_citations_detected(self, sample_context_chunks, sample_invalid_citations):
+    def test_invalid_citations_detected(
+        self, sample_context_chunks, sample_invalid_citations
+    ):
         """Fabricated IDs are detected → verified=False."""
         state = {
             "citations": sample_invalid_citations,
@@ -55,10 +56,12 @@ class TestVerifyNode:
     def test_text_verification_valid_quote(self, sample_context_chunks):
         """Quote that exists in chunk text → no invalid_quotes."""
         state = {
-            "citations": [{
-                "chunk_id": "companies_act_2013_s185_chunk_0",
-                "quote": "No company shall directly or indirectly advance any loan",
-            }],
+            "citations": [
+                {
+                    "chunk_id": "companies_act_2013_s185_chunk_0",
+                    "quote": "No company shall directly or indirectly advance any loan",
+                }
+            ],
             "context_chunks": sample_context_chunks,
         }
         result = verify_node(state)
@@ -68,10 +71,12 @@ class TestVerifyNode:
     def test_text_verification_invalid_quote(self, sample_context_chunks):
         """Quote that doesn't exist in chunk text → detected."""
         state = {
-            "citations": [{
-                "chunk_id": "companies_act_2013_s185_chunk_0",
-                "quote": "This is completely fabricated legal text that does not appear anywhere in the actual document",
-            }],
+            "citations": [
+                {
+                    "chunk_id": "companies_act_2013_s185_chunk_0",
+                    "quote": "This is completely fabricated legal text that does not appear anywhere in the actual document",
+                }
+            ],
             "context_chunks": sample_context_chunks,
         }
         result = verify_node(state)

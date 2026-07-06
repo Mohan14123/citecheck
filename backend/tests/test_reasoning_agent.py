@@ -47,13 +47,15 @@ class TestExtractJson:
         assert result is None
 
     def test_complex_json_with_citations(self):
-        text = json.dumps({
-            "answer": "Section 185 prohibits loans to directors.",
-            "citations": [
-                {"chunk_id": "c1", "quote": "No company shall..."},
-                {"chunk_id": "c2", "quote": "Any loan..."},
-            ],
-        })
+        text = json.dumps(
+            {
+                "answer": "Section 185 prohibits loans to directors.",
+                "citations": [
+                    {"chunk_id": "c1", "quote": "No company shall..."},
+                    {"chunk_id": "c2", "quote": "Any loan..."},
+                ],
+            }
+        )
         result = _extract_json(text)
         assert len(result["citations"]) == 2
         assert result["citations"][0]["chunk_id"] == "c1"
@@ -72,15 +74,17 @@ class TestBuildContextBlock:
         assert "No legal sections" in result
 
     def test_single_chunk(self):
-        chunks = [{
-            "chunk_id": "c1",
-            "section_id": "s1",
-            "act_id": "companies_act",
-            "section_number": "185",
-            "section_title": "Loans",
-            "chapter": "XII",
-            "text": "Legal text here.",
-        }]
+        chunks = [
+            {
+                "chunk_id": "c1",
+                "section_id": "s1",
+                "act_id": "companies_act",
+                "section_number": "185",
+                "section_title": "Loans",
+                "chapter": "XII",
+                "text": "Legal text here.",
+            }
+        ]
         result = _build_context_block(chunks)
         assert "chunk_id: c1" in result
         assert "section_number: 185" in result
@@ -122,10 +126,12 @@ class TestOllamaReasonerGenerate:
         """Mock a successful Ollama response with valid JSON."""
         mock_response = MagicMock()
         mock_response.json.return_value = {
-            "response": json.dumps({
-                "answer": "Section 185 prohibits...",
-                "citations": [{"chunk_id": "c1", "quote": "No company..."}],
-            }),
+            "response": json.dumps(
+                {
+                    "answer": "Section 185 prohibits...",
+                    "citations": [{"chunk_id": "c1", "quote": "No company..."}],
+                }
+            ),
         }
         mock_response.raise_for_status = MagicMock()
 

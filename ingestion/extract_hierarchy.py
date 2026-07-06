@@ -26,15 +26,16 @@ logger = logging.getLogger(__name__)
 @dataclass
 class SectionData:
     """Represents a parsed section of an Act."""
-    id: str                         # e.g., sec_companies_act_2013_185_0
-    act_id: str                     # e.g., companies_act_2013
-    number: str                     # e.g., "185", "10A", "378ZA"
-    title: str                      # e.g., "Loan to directors, etc."
-    full_text: str                  # complete section body text
-    parent_id: Optional[str] = None # chapter/part parent reference
-    chapter: Optional[str] = None   # e.g., "CHAPTER XII"
-    part: Optional[str] = None      # e.g., "PART I"
-    chunk_index: int = 0            # for sections split into chunks
+
+    id: str  # e.g., sec_companies_act_2013_185_0
+    act_id: str  # e.g., companies_act_2013
+    number: str  # e.g., "185", "10A", "378ZA"
+    title: str  # e.g., "Loan to directors, etc."
+    full_text: str  # complete section body text
+    parent_id: Optional[str] = None  # chapter/part parent reference
+    chapter: Optional[str] = None  # e.g., "CHAPTER XII"
+    part: Optional[str] = None  # e.g., "PART I"
+    chunk_index: int = 0  # for sections split into chunks
 
 
 def _generate_section_id(act_id: str, section_number: str, chunk_index: int = 0) -> str:
@@ -53,16 +54,10 @@ def _generate_section_id(act_id: str, section_number: str, chunk_index: int = 0)
 # --- Regex patterns for Indian legislative text structure ---
 
 # Chapter: "CHAPTER I", "CHAPTER XII", "CHAPTER XXIA"
-CHAPTER_PATTERN = re.compile(
-    r"^\s*CHAPTER\s+([IVXLCDM]+[A-Z]?)\s*$",
-    re.MULTILINE
-)
+CHAPTER_PATTERN = re.compile(r"^\s*CHAPTER\s+([IVXLCDM]+[A-Z]?)\s*$", re.MULTILINE)
 
 # Part: "PART I", "PART II.—Private placement"
-PART_PATTERN = re.compile(
-    r"^\s*PART\s+([IVXLCDM]+)\s*[.—\-]?\s*(.*)$",
-    re.MULTILINE
-)
+PART_PATTERN = re.compile(r"^\s*PART\s+([IVXLCDM]+)\s*[.—\-]?\s*(.*)$", re.MULTILINE)
 
 # Chapter title line (all caps, follows a CHAPTER marker)
 CHAPTER_TITLE_PATTERN = re.compile(r"^[A-Z][A-Z\s,]+$")
@@ -79,15 +74,18 @@ CHAPTER_TITLE_PATTERN = re.compile(r"^[A-Z][A-Z\s,]+$")
 # Footnotes like "1. Subs. by Act..." do NOT have this em-dash pattern.
 SECTION_WITH_DASH_PATTERN = re.compile(
     r"^(?:\*\*)?(\d+[A-Z]?(?:\s*-\s*[A-Z])?)\.\s+"  # section number: "185.", "10A."
-    r"(.+?)"                                           # title text
-    r"(?:\.\s*\*\*\s*)?[—–]\s*"                       # em-dash (with optional bold markers)
-    r"(.*)$",                                          # body start
-    re.MULTILINE
+    r"(.+?)"  # title text
+    r"(?:\.\s*\*\*\s*)?[—–]\s*"  # em-dash (with optional bold markers)
+    r"(.*)$",  # body start
+    re.MULTILINE,
 )
 
 # Footnote/amendment note patterns to EXCLUDE
 FOOTNOTE_PATTERNS = [
-    re.compile(r"^\d+\.\s+(?:Subs\.|Ins\.|The\s+(?:Explanation|Proviso|word|words))", re.IGNORECASE),
+    re.compile(
+        r"^\d+\.\s+(?:Subs\.|Ins\.|The\s+(?:Explanation|Proviso|word|words))",
+        re.IGNORECASE,
+    ),
     re.compile(r"^\d+\.\s+Clause\s*\(", re.IGNORECASE),
     re.compile(r"^\d+\.\s+(?:Omitted|Repealed)\s+by", re.IGNORECASE),
     re.compile(r"^\d+\.\s+(?:w\.e\.f\.|vide\s+notification)", re.IGNORECASE),
@@ -124,7 +122,7 @@ def _find_body_start(text: str) -> int:
 
 def _extract_chapter_title(text: str, chapter_end: int, next_start: int) -> str:
     """Extract the title line that typically follows a CHAPTER marker."""
-    region = text[chapter_end:min(chapter_end + 300, next_start)]
+    region = text[chapter_end : min(chapter_end + 300, next_start)]
     lines = [line_str.strip() for line_str in region.split("\n") if line_str.strip()]
     for line in lines[:3]:
         if CHAPTER_TITLE_PATTERN.match(line) and len(line) > 3:
@@ -167,19 +165,23 @@ def extract_hierarchy(
     # --- Pass 1: Find all structural markers (chapters, parts) ---
     chapters = []
     for match in CHAPTER_PATTERN.finditer(body_text):
-        chapters.append({
-            "number": match.group(1),
-            "start": match.start() + body_start,
-            "end": match.end() + body_start,
-        })
+        chapters.append(
+            {
+                "number": match.group(1),
+                "start": match.start() + body_start,
+                "end": match.end() + body_start,
+            }
+        )
 
     parts = []
     for match in PART_PATTERN.finditer(body_text):
-        parts.append({
-            "number": match.group(1),
-            "title": match.group(2).strip() if match.group(2) else "",
-            "start": match.start() + body_start,
-        })
+        parts.append(
+            {
+                "number": match.group(1),
+                "title": match.group(2).strip() if match.group(2) else "",
+                "start": match.start() + body_start,
+            }
+        )
 
     logger.info(f"Found {len(chapters)} chapters, {len(parts)} parts")
 
@@ -204,12 +206,14 @@ def extract_hierarchy(
         if "[Omitted" in title:
             continue
 
-        section_matches.append({
-            "number": section_num,
-            "title": title,
-            "abs_start": match.start() + body_start,
-            "abs_end": match.end() + body_start,
-        })
+        section_matches.append(
+            {
+                "number": section_num,
+                "title": title,
+                "abs_start": match.start() + body_start,
+                "abs_end": match.end() + body_start,
+            }
+        )
 
     logger.info(f"Found {len(section_matches)} section headings with em-dash pattern")
 
@@ -224,7 +228,7 @@ def extract_hierarchy(
         else:
             body_end = len(raw_text)
 
-        full_text = raw_text[sec["abs_start"]:body_end].strip()
+        full_text = raw_text[sec["abs_start"] : body_end].strip()
 
         # Skip very short sections (likely noise)
         if len(full_text) < 30:
@@ -295,12 +299,15 @@ if __name__ == "__main__":
 
     if len(sys.argv) < 3:
         print("Usage: python extract_hierarchy.py <text_file> <act_id>")
-        print("Example: python extract_hierarchy.py data/companies_act_2013.md companies_act_2013")
+        print(
+            "Example: python extract_hierarchy.py data/companies_act_2013.md companies_act_2013"
+        )
         sys.exit(1)
 
     logging.basicConfig(level=logging.INFO)
 
     from pathlib import Path
+
     text = Path(sys.argv[1]).read_text(encoding="utf-8")
     act_id = sys.argv[2]
 

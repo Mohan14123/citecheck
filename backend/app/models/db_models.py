@@ -13,8 +13,14 @@ auto-updated via a database trigger on INSERT/UPDATE.
 from datetime import datetime
 
 from sqlalchemy import (
-    Column, String, Integer, Text, Date, DateTime,
-    ForeignKey, Index,
+    Column,
+    String,
+    Integer,
+    Text,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import TSVECTOR
@@ -29,6 +35,7 @@ class Act(Base):
     Primary key is a slug identifier (e.g., 'companies_act_2013') matching
     the act_id used throughout the ingestion pipeline.
     """
+
     __tablename__ = "acts"
 
     id = Column(String(128), primary_key=True)
@@ -40,7 +47,9 @@ class Act(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships
-    sections = relationship("Section", back_populates="act", cascade="all, delete-orphan")
+    sections = relationship(
+        "Section", back_populates="act", cascade="all, delete-orphan"
+    )
     amending_amendments = relationship(
         "Amendment",
         foreign_keys="Amendment.amending_act_id",
@@ -62,6 +71,7 @@ class Section(Base):
     The search_vector column is a TSVector automatically updated by a
     PostgreSQL trigger on title + full_text changes.
     """
+
     __tablename__ = "sections"
 
     id = Column(String(128), primary_key=True)
@@ -102,6 +112,7 @@ class Amendment(Base):
     Tracks the change_type (substitution, insertion, deletion, addition)
     along with the previous and amended text for diff views.
     """
+
     __tablename__ = "amendments"
 
     id = Column(String(128), primary_key=True)
@@ -111,7 +122,9 @@ class Amendment(Base):
     amending_act_id = Column(
         String(128), ForeignKey("acts.id"), nullable=True, index=True
     )
-    change_type = Column(String(32), nullable=True)  # substitution|insertion|deletion|addition
+    change_type = Column(
+        String(32), nullable=True
+    )  # substitution|insertion|deletion|addition
     previous_text = Column(Text, nullable=True)
     amended_text = Column(Text, nullable=True)
     effective_date = Column(Date, nullable=True)

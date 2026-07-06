@@ -61,6 +61,7 @@ async def lifespan(app: FastAPI):
     # Verify Neo4j connection
     try:
         from neo4j import GraphDatabase
+
         driver = GraphDatabase.driver(
             settings.NEO4J_URI,
             auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
@@ -104,6 +105,7 @@ app.add_middleware(
 
 # --- Health Check ---
 
+
 @app.get("/health", tags=["System"])
 def health_check(db: Session = Depends(get_db)):
     """
@@ -123,8 +125,11 @@ def health_check(db: Session = Depends(get_db)):
     qdrant_status = "unhealthy"
     try:
         import httpx as _httpx
+
         resp = _httpx.get(f"{settings.QDRANT_URL}/healthz", timeout=5.0)
-        qdrant_status = "healthy" if resp.status_code == 200 else f"status_{resp.status_code}"
+        qdrant_status = (
+            "healthy" if resp.status_code == 200 else f"status_{resp.status_code}"
+        )
     except Exception as e:
         qdrant_status = f"unhealthy: {e}"
 
@@ -132,6 +137,7 @@ def health_check(db: Session = Depends(get_db)):
     neo4j_status = "unhealthy"
     try:
         from neo4j import GraphDatabase
+
         driver = GraphDatabase.driver(
             settings.NEO4J_URI,
             auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
@@ -164,6 +170,7 @@ def health_check(db: Session = Depends(get_db)):
 
 # --- Routers ---
 from backend.app.routers import search, qa  # noqa: E402
+
 app.include_router(search.router, prefix="/v1", tags=["Search"])
 app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
 

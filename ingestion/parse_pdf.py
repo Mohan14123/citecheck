@@ -50,6 +50,7 @@ def _extract_with_ocr(pdf_path: str) -> str:
             logger.info(f"  OCR processing page {page_num}/{len(images)}")
             # EasyOCR expects numpy array or file path
             import numpy as np
+
             image_np = np.array(image)
             results = reader.readtext(image_np, detail=0, paragraph=True)
             page_text = "\n".join(results)

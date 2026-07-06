@@ -90,15 +90,19 @@ def reasoning_node(state: PipelineState) -> dict:
         chunk_id = citation.get("chunk_id", "")
         chunk_meta = context_map.get(chunk_id, {})
 
-        enriched_citations.append({
-            "chunk_id": chunk_id,
-            "section_id": chunk_meta.get("section_id", ""),
-            "act_id": chunk_meta.get("act_id", ""),
-            "section_number": chunk_meta.get("section_number", ""),
-            "section_title": chunk_meta.get("section_title", ""),
-            "quote": citation.get("quote", ""),
-            "relevance_score": chunk_meta.get("reranker_score", chunk_meta.get("score", 0.0)),
-        })
+        enriched_citations.append(
+            {
+                "chunk_id": chunk_id,
+                "section_id": chunk_meta.get("section_id", ""),
+                "act_id": chunk_meta.get("act_id", ""),
+                "section_number": chunk_meta.get("section_number", ""),
+                "section_title": chunk_meta.get("section_title", ""),
+                "quote": citation.get("quote", ""),
+                "relevance_score": chunk_meta.get(
+                    "reranker_score", chunk_meta.get("score", 0.0)
+                ),
+            }
+        )
 
     # Update metadata
     updated_metadata = {

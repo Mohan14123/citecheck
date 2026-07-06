@@ -204,6 +204,7 @@ def run_ingestion(
 
         try:
             from ingestion.db_writer import write_to_postgres
+
             db_stats = write_to_postgres(
                 sections=sections,
                 act_id=act_id,
@@ -235,6 +236,7 @@ def run_ingestion(
 
         try:
             from ingestion.build_qdrant import build_qdrant_index
+
             qdrant_stats = build_qdrant_index(
                 chunks=chunks,
                 qdrant_url=qdrant_url,
@@ -265,6 +267,7 @@ def run_ingestion(
 
         try:
             from ingestion.build_neo4j import build_neo4j_graph
+
             neo4j_stats = build_neo4j_graph(
                 sections=sections,
                 entities=entities,
@@ -376,6 +379,7 @@ def _validate(
     if act_id:
         try:
             from ingestion.db_writer import get_postgres_counts
+
             pg_counts = get_postgres_counts(act_id)
             if not pg_counts["act_exists"]:
                 issues.append(f"PostgreSQL: Act '{act_id}' not found")
@@ -402,68 +406,58 @@ def main():
         description="LegAI Enterprise Ingestion — Ingest legislation into Qdrant + Neo4j + PostgreSQL"
     )
     parser.add_argument(
-        "--file", required=True,
-        help="Path to the source file (PDF or Markdown)"
+        "--file", required=True, help="Path to the source file (PDF or Markdown)"
     )
     parser.add_argument(
-        "--act-name", required=True,
-        help="Human-readable Act name (e.g., 'Companies Act 2013')"
+        "--act-name",
+        required=True,
+        help="Human-readable Act name (e.g., 'Companies Act 2013')",
     )
     parser.add_argument(
-        "--act-id", default=None,
-        help="Slug identifier (auto-generated from act-name if not provided)"
+        "--act-id",
+        default=None,
+        help="Slug identifier (auto-generated from act-name if not provided)",
+    )
+    parser.add_argument("--year", type=int, required=True, help="Year of the Act")
+    parser.add_argument(
+        "--format",
+        choices=["pdf", "markdown", "auto"],
+        default="auto",
+        help="Input file format (default: auto-detect from extension)",
     )
     parser.add_argument(
-        "--year", type=int, required=True,
-        help="Year of the Act"
+        "--data-dir", default="data", help="Directory for output files (default: data/)"
     )
     parser.add_argument(
-        "--format", choices=["pdf", "markdown", "auto"], default="auto",
-        help="Input file format (default: auto-detect from extension)"
+        "--skip-entities",
+        action="store_true",
+        help="Skip SpaCy entity extraction (faster, but no entity data)",
+    )
+    parser.add_argument("--skip-db", action="store_true", help="Skip PostgreSQL write")
+    parser.add_argument(
+        "--skip-qdrant", action="store_true", help="Skip Qdrant vector index build"
     )
     parser.add_argument(
-        "--data-dir", default="data",
-        help="Directory for output files (default: data/)"
+        "--skip-neo4j", action="store_true", help="Skip Neo4j graph build"
     )
     parser.add_argument(
-        "--skip-entities", action="store_true",
-        help="Skip SpaCy entity extraction (faster, but no entity data)"
+        "--qdrant-url", default="http://localhost:6333", help="Qdrant server URL"
     )
     parser.add_argument(
-        "--skip-db", action="store_true",
-        help="Skip PostgreSQL write"
+        "--qdrant-collection", default="legal_chunks", help="Qdrant collection name"
     )
     parser.add_argument(
-        "--skip-qdrant", action="store_true",
-        help="Skip Qdrant vector index build"
+        "--neo4j-uri", default="bolt://localhost:7687", help="Neo4j Bolt URI"
+    )
+    parser.add_argument("--neo4j-user", default="neo4j", help="Neo4j username")
+    parser.add_argument(
+        "--neo4j-password", default="legai_password", help="Neo4j password"
     )
     parser.add_argument(
-        "--skip-neo4j", action="store_true",
-        help="Skip Neo4j graph build"
-    )
-    parser.add_argument(
-        "--qdrant-url", default="http://localhost:6333",
-        help="Qdrant server URL"
-    )
-    parser.add_argument(
-        "--qdrant-collection", default="legal_chunks",
-        help="Qdrant collection name"
-    )
-    parser.add_argument(
-        "--neo4j-uri", default="bolt://localhost:7687",
-        help="Neo4j Bolt URI"
-    )
-    parser.add_argument(
-        "--neo4j-user", default="neo4j",
-        help="Neo4j username"
-    )
-    parser.add_argument(
-        "--neo4j-password", default="legai_password",
-        help="Neo4j password"
-    )
-    parser.add_argument(
-        "--max-chunk-chars", type=int, default=2000,
-        help="Maximum characters per chunk before splitting"
+        "--max-chunk-chars",
+        type=int,
+        default=2000,
+        help="Maximum characters per chunk before splitting",
     )
 
     args = parser.parse_args()
@@ -471,6 +465,7 @@ def main():
     # Auto-generate act_id from act_name if not provided
     if args.act_id is None:
         import re
+
         args.act_id = re.sub(r"[^a-z0-9]+", "_", args.act_name.lower()).strip("_")
 
     # Setup logging

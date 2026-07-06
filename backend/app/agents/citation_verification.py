@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class VerificationResult:
     """Result of citation verification."""
+
     verified: bool
     invalid_ids: list[str] = field(default_factory=list)
     invalid_quotes: list[str] = field(default_factory=list)

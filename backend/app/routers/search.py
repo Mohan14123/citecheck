@@ -43,15 +43,20 @@ def _run_qdrant_search(query: str, top_k: int, filters: Optional[dict]) -> list[
 
 
 def _run_postgres_search(
-    query: str, top_k: int, db: Session,
-    act_id_filter: Optional[str], year_filter: Optional[int],
+    query: str,
+    top_k: int,
+    db: Session,
+    act_id_filter: Optional[str],
+    year_filter: Optional[int],
     chapter_filter: Optional[str],
 ) -> list[dict]:
     """Execute PostgreSQL keyword search (thread-safe)."""
     try:
         agent = get_postgres_agent()
         results = agent.search(
-            query=query, db=db, top_k=top_k,
+            query=query,
+            db=db,
+            top_k=top_k,
             act_id_filter=act_id_filter,
             year_filter=year_filter,
             chapter_filter=chapter_filter,
@@ -63,7 +68,9 @@ def _run_postgres_search(
         return []
 
 
-def _run_neo4j_search(seed_ids: list[str], max_hops: int, max_results: int) -> list[dict]:
+def _run_neo4j_search(
+    seed_ids: list[str], max_hops: int, max_results: int
+) -> list[dict]:
     """Execute Neo4j structural search (thread-safe)."""
     try:
         agent = get_neo4j_agent()
@@ -153,14 +160,22 @@ def search(
 
             if retrieval_cfg.get("enable_qdrant", True):
                 futures["qdrant"] = executor.submit(
-                    _run_qdrant_search, query, rrf_top_n, qdrant_filters or None,
+                    _run_qdrant_search,
+                    query,
+                    rrf_top_n,
+                    qdrant_filters or None,
                 )
 
             # PostgreSQL always runs (it's the core data store)
             if retrieval_cfg.get("enable_postgres_fts", True):
                 futures["postgres"] = executor.submit(
-                    _run_postgres_search, query, rrf_top_n, db,
-                    act_id_filter, year_filter, chapter_filter,
+                    _run_postgres_search,
+                    query,
+                    rrf_top_n,
+                    db,
+                    act_id_filter,
+                    year_filter,
+                    chapter_filter,
                 )
 
             for key, future in futures.items():
@@ -175,11 +190,18 @@ def search(
     else:
         # Sequential execution
         if retrieval_cfg.get("enable_qdrant", True):
-            qdrant_results = _run_qdrant_search(query, rrf_top_n, qdrant_filters or None)
+            qdrant_results = _run_qdrant_search(
+                query, rrf_top_n, qdrant_filters or None
+            )
 
         if retrieval_cfg.get("enable_postgres_fts", True):
             pg_results = _run_postgres_search(
-                query, rrf_top_n, db, act_id_filter, year_filter, chapter_filter,
+                query,
+                rrf_top_n,
+                db,
+                act_id_filter,
+                year_filter,
+                chapter_filter,
             )
 
     # ── Phase 2: Neo4j structural search using seed IDs from Phase 1 ──
@@ -198,7 +220,9 @@ def search(
 
         if seed_ids:
             neo4j_results = _run_neo4j_search(
-                list(seed_ids), max_hops=3, max_results=rrf_top_n,
+                list(seed_ids),
+                max_hops=3,
+                max_results=rrf_top_n,
             )
 
     # ── Phase 3: RRF Merge ──
@@ -226,18 +250,20 @@ def search(
     # ── Convert to response schema ──
     search_results = []
     for r in final_results:
-        search_results.append(SearchResult(
-            chunk_id=r["chunk_id"],
-            section_id=r["section_id"],
-            act_id=r["act_id"],
-            section_number=r.get("section_number"),
-            section_title=r.get("section_title"),
-            chapter=r.get("chapter"),
-            text=r["text"],
-            score=r["score"],
-            source=r["source"],
-            reranker_score=r.get("reranker_score"),
-        ))
+        search_results.append(
+            SearchResult(
+                chunk_id=r["chunk_id"],
+                section_id=r["section_id"],
+                act_id=r["act_id"],
+                section_number=r.get("section_number"),
+                section_title=r.get("section_title"),
+                chapter=r.get("chapter"),
+                text=r["text"],
+                score=r["score"],
+                source=r["source"],
+                reranker_score=r.get("reranker_score"),
+            )
+        )
 
     processing_time = round((time.time() - start_time) * 1000, 1)
     logger.info(f"  Total: {len(search_results)} results in {processing_time}ms")

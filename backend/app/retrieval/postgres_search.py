@@ -174,17 +174,19 @@ class PostgresSearchAgent:
             if len(text) > 500:
                 text = text[:500] + "..."
 
-            results.append({
-                "chunk_id": f"{row.id}_pg",  # Distinguish from FAISS chunk IDs
-                "section_id": row.id,
-                "act_id": row.act_id,
-                "section_number": row.number,
-                "section_title": row.title,
-                "chapter": row.chapter or "",
-                "text": text,
-                "score": float(row.rank) if row.rank else 0.0,
-                "source": "postgres",
-            })
+            results.append(
+                {
+                    "chunk_id": f"{row.id}_pg",  # Distinguish from FAISS chunk IDs
+                    "section_id": row.id,
+                    "act_id": row.act_id,
+                    "section_number": row.number,
+                    "section_title": row.title,
+                    "chapter": row.chapter or "",
+                    "text": text,
+                    "score": float(row.rank) if row.rank else 0.0,
+                    "source": "postgres",
+                }
+            )
 
         return results
 

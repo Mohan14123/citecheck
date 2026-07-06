@@ -18,6 +18,7 @@ class TestBuildQaGraph:
         """build_qa_graph should return a compiled graph without errors."""
         # Reset singleton
         import backend.app.graph.workflow as wf
+
         wf._compiled_graph = None
 
         graph = build_qa_graph()
@@ -29,6 +30,7 @@ class TestBuildQaGraph:
     def test_singleton_returns_same_instance(self):
         """get_qa_graph should return the same compiled graph."""
         import backend.app.graph.workflow as wf
+
         wf._compiled_graph = None
 
         g1 = get_qa_graph()
@@ -40,16 +42,22 @@ class TestBuildQaGraph:
     def test_graph_has_expected_nodes(self):
         """The compiled graph should contain all expected nodes."""
         import backend.app.graph.workflow as wf
+
         wf._compiled_graph = None
 
         graph = build_qa_graph()
         # LangGraph compiled graphs expose nodes via .nodes
-        node_names = set(graph.nodes.keys()) if hasattr(graph, 'nodes') else set()
+        node_names = set(graph.nodes.keys()) if hasattr(graph, "nodes") else set()
         # Node names are suffixed to avoid PipelineState key collisions (LangGraph v0.4+)
         if node_names:
             for expected_node in [
-                "classify_intent", "retrieval", "fusion", "rerank",
-                "reasoning", "verify_citations", "format_output",
+                "classify_intent",
+                "retrieval",
+                "fusion",
+                "rerank",
+                "reasoning",
+                "verify_citations",
+                "format_output",
             ]:
                 assert expected_node in node_names, f"Missing node: {expected_node}"
 
@@ -116,7 +124,9 @@ class TestInvokeQaPipeline:
 
         assert result["verified"] is False
         assert result["confidence_score"] == 0.0
-        assert "error" in result["answer"].lower() or "error" in str(result["processing_metadata"])
+        assert "error" in result["answer"].lower() or "error" in str(
+            result["processing_metadata"]
+        )
         assert result["citations"] == []
 
     @patch("backend.app.graph.workflow.get_qa_graph")
@@ -135,7 +145,15 @@ class TestInvokeQaPipeline:
 
         result = invoke_qa_pipeline("test")
 
-        required_keys = {"query", "intent", "answer", "citations", "verified", "confidence_score", "processing_metadata"}
+        required_keys = {
+            "query",
+            "intent",
+            "answer",
+            "citations",
+            "verified",
+            "confidence_score",
+            "processing_metadata",
+        }
         assert required_keys.issubset(set(result.keys()))
 
     @patch("backend.app.graph.workflow.get_qa_graph")

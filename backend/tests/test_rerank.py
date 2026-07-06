@@ -27,10 +27,12 @@ class TestRerankNode:
         ]
         # Mock the reranker import to prevent loading heavy models
         with patch("backend.app.graph.nodes.rerank.get_reranker_agent"):
-            result = rerank_node({
-                "rrf_results": rrf_results,
-                "query": "test query",
-            })
+            result = rerank_node(
+                {
+                    "rrf_results": rrf_results,
+                    "query": "test query",
+                }
+            )
         # rerank_top_n defaults to 6 — passthrough mode just slices
         assert len(result["reranked_results"]) == 6
         assert len(result["context_chunks"]) == 6
@@ -40,10 +42,12 @@ class TestRerankNode:
     def test_output_keys(self):
         """Node must return both reranked_results and context_chunks."""
         with patch("backend.app.graph.nodes.rerank.get_reranker_agent"):
-            result = rerank_node({
-                "rrf_results": [{"chunk_id": "c1", "text": "t1"}],
-                "query": "q",
-            })
+            result = rerank_node(
+                {
+                    "rrf_results": [{"chunk_id": "c1", "text": "t1"}],
+                    "query": "q",
+                }
+            )
         assert "reranked_results" in result
         assert "context_chunks" in result
         assert result["reranked_results"] == result["context_chunks"]
@@ -55,8 +59,10 @@ class TestRerankNode:
             {"chunk_id": "c2", "text": "t2"},
         ]
         with patch("backend.app.graph.nodes.rerank.get_reranker_agent"):
-            result = rerank_node({
-                "rrf_results": rrf_results,
-                "query": "q",
-            })
+            result = rerank_node(
+                {
+                    "rrf_results": rrf_results,
+                    "query": "q",
+                }
+            )
         assert len(result["reranked_results"]) == 2

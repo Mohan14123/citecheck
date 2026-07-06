@@ -2,8 +2,11 @@
 Tests for backend.app.retrieval.rrf_merge — Reciprocal Rank Fusion.
 """
 
-
-from backend.app.retrieval.rrf_merge import reciprocal_rank_fusion, merge_results, _get_merge_key
+from backend.app.retrieval.rrf_merge import (
+    reciprocal_rank_fusion,
+    merge_results,
+    _get_merge_key,
+)
 
 
 class TestReciprocalRankFusion:
@@ -33,13 +36,13 @@ class TestReciprocalRankFusion:
             ["C", "B", "A"],
         ]
         result = reciprocal_rank_fusion(ranked_lists, k=60)
-        
+
         # 1/61 + 1/63 ≈ 0.032266 (for A and C)
         # 1/62 + 1/62 ≈ 0.032258 (for B)
         # Therefore, A and C tie for first place, B is slightly behind!
         # Convert results to a dict for score checking
         scores = {item_id: score for item_id, score in result}
-        
+
         assert scores["A"] == scores["C"]
         assert scores["A"] > scores["B"]
 
@@ -101,19 +104,23 @@ class TestMergeResults:
         assert merge_results([]) == []
 
     def test_single_source(self):
-        results = [[
-            {"chunk_id": "c1", "text": "text1", "score": 0.9, "source": "qdrant"},
-            {"chunk_id": "c2", "text": "text2", "score": 0.8, "source": "qdrant"},
-        ]]
+        results = [
+            [
+                {"chunk_id": "c1", "text": "text1", "score": 0.9, "source": "qdrant"},
+                {"chunk_id": "c2", "text": "text2", "score": 0.8, "source": "qdrant"},
+            ]
+        ]
         merged = merge_results(results, top_k=10, k=60)
         assert len(merged) == 2
         assert merged[0]["chunk_id"] == "c1"
 
     def test_top_k_limit(self):
-        results = [[
-            {"chunk_id": f"c{i}", "text": f"t{i}", "score": 1.0, "source": "qdrant"}
-            for i in range(30)
-        ]]
+        results = [
+            [
+                {"chunk_id": f"c{i}", "text": f"t{i}", "score": 1.0, "source": "qdrant"}
+                for i in range(30)
+            ]
+        ]
         merged = merge_results(results, top_k=5, k=60)
         assert len(merged) == 5
 
@@ -121,7 +128,13 @@ class TestMergeResults:
         """When same key appears in multiple sources, keep longest text."""
         results = [
             [{"chunk_id": "c1", "text": "short", "source": "postgres"}],
-            [{"chunk_id": "c1", "text": "this is a much longer text", "source": "qdrant"}],
+            [
+                {
+                    "chunk_id": "c1",
+                    "text": "this is a much longer text",
+                    "source": "qdrant",
+                }
+            ],
         ]
         merged = merge_results(results, top_k=10, k=60)
         assert len(merged) == 1
@@ -141,9 +154,11 @@ class TestMergeResults:
 
     def test_rrf_score_assigned(self):
         """Merged results should have an RRF score."""
-        results = [[
-            {"chunk_id": "c1", "text": "t", "source": "qdrant"},
-        ]]
+        results = [
+            [
+                {"chunk_id": "c1", "text": "t", "source": "qdrant"},
+            ]
+        ]
         merged = merge_results(results, top_k=10, k=60)
         assert "score" in merged[0]
         assert merged[0]["score"] > 0
@@ -151,8 +166,22 @@ class TestMergeResults:
     def test_cross_source_dedup_via_section_id(self):
         """Neo4j (section_id) and Qdrant (chunk_id) for same section get deduped."""
         results = [
-            [{"chunk_id": "companies_act_s185_chunk_0", "section_id": "s185", "text": "full chunk text from qdrant", "source": "qdrant"}],
-            [{"chunk_id": "s185_neo4j", "section_id": "s185", "text": "short", "source": "neo4j"}],
+            [
+                {
+                    "chunk_id": "companies_act_s185_chunk_0",
+                    "section_id": "s185",
+                    "text": "full chunk text from qdrant",
+                    "source": "qdrant",
+                }
+            ],
+            [
+                {
+                    "chunk_id": "s185_neo4j",
+                    "section_id": "s185",
+                    "text": "short",
+                    "source": "neo4j",
+                }
+            ],
         ]
         merged = merge_results(results, top_k=10, k=60)
         # Neo4j's chunk_id ends with _neo4j, so its merge key is section_id "s185"

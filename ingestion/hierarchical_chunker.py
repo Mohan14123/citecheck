@@ -43,12 +43,12 @@ class LegalChunk:
     """A single chunk of legal text with full provenance metadata (CHG-002)."""
 
     # Identity
-    chunk_id: str            # chk_{act_id}_{section_number}_{sub_index}
-    section_id: str          # Reference back to SectionData.id
+    chunk_id: str  # chk_{act_id}_{section_number}_{sub_index}
+    section_id: str  # Reference back to SectionData.id
 
     # Content
-    text: str                # The chunk text
-    text_length: int = 0     # Character count
+    text: str  # The chunk text
+    text_length: int = 0  # Character count
 
     # Structural metadata (CHG-002)
     act_id: str = ""
@@ -61,7 +61,7 @@ class LegalChunk:
     parent_context: Optional[str] = None  # Parent chapter/part label
 
     # Chunk position
-    sub_index: int = 0       # Position within the section (0 = first/only chunk)
+    sub_index: int = 0  # Position within the section (0 = first/only chunk)
     total_sub_chunks: int = 1  # How many chunks this section was split into
 
     # Provenance (CHG-014 placeholder)
@@ -124,7 +124,7 @@ def _split_at_subsections(text: str, max_chars: int = MAX_CHUNK_CHARS) -> list[s
 
         # If adding the next sub-section would exceed max_chars, cut here
         if match.start() - current_start > max_chars:
-            chunk_text = text[current_start:match.start()].strip()
+            chunk_text = text[current_start : match.start()].strip()
             if chunk_text:
                 chunks.append(chunk_text)
             current_start = match.start()
@@ -239,7 +239,9 @@ if __name__ == "__main__":
     from pathlib import Path
 
     if len(sys.argv) < 3:
-        print("Usage: python hierarchical_chunker.py <text_file> <act_id> [act_name] [year]")
+        print(
+            "Usage: python hierarchical_chunker.py <text_file> <act_id> [act_name] [year]"
+        )
         sys.exit(1)
 
     logging.basicConfig(level=logging.INFO)
@@ -250,6 +252,7 @@ if __name__ == "__main__":
     year = int(sys.argv[4]) if len(sys.argv) > 4 else 2024
 
     from ingestion.extract_hierarchy import extract_hierarchy
+
     sections = extract_hierarchy(text, act_id, act_name, year)
 
     chunks = hierarchical_chunk(sections, act_id, act_name, year)
@@ -258,12 +261,16 @@ if __name__ == "__main__":
     for c in chunks[:15]:
         print(f"  [{c.chunk_id}] §{c.section_number}: {c.section_title[:50]}")
         print(f"    Chapter: {c.chapter} | Part: {c.part}")
-        print(f"    Sub-chunk: {c.sub_index+1}/{c.total_sub_chunks} | Length: {c.text_length} chars")
+        print(
+            f"    Sub-chunk: {c.sub_index + 1}/{c.total_sub_chunks} | Length: {c.text_length} chars"
+        )
         print()
 
     # Distribution stats
     lengths = [c.text_length for c in chunks]
     print(f"  Min length: {min(lengths)} chars")
     print(f"  Max length: {max(lengths)} chars")
-    print(f"  Avg length: {sum(lengths)/len(lengths):.0f} chars")
-    print(f"  Sections split: {sum(1 for c in chunks if c.total_sub_chunks > 1 and c.sub_index == 0)}")
+    print(f"  Avg length: {sum(lengths) / len(lengths):.0f} chars")
+    print(
+        f"  Sections split: {sum(1 for c in chunks if c.total_sub_chunks > 1 and c.sub_index == 0)}"
+    )

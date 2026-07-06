@@ -19,8 +19,10 @@ from pydantic import BaseModel, Field
 # Act Schemas
 # ============================================================
 
+
 class ActCreate(BaseModel):
     """Schema for creating a new Act."""
+
     id: str = Field(..., description="Slug identifier, e.g. 'companies_act_2013'")
     name: str = Field(..., description="Human-readable Act name")
     year: Optional[int] = Field(None, description="Year of enactment")
@@ -31,6 +33,7 @@ class ActCreate(BaseModel):
 
 class ActResponse(BaseModel):
     """Schema for Act in API responses."""
+
     id: str
     name: str
     year: Optional[int] = None
@@ -38,7 +41,9 @@ class ActResponse(BaseModel):
     status: str
     source_url: Optional[str] = None
     created_at: Optional[datetime] = None
-    section_count: Optional[int] = Field(None, description="Number of sections in this Act")
+    section_count: Optional[int] = Field(
+        None, description="Number of sections in this Act"
+    )
 
     model_config = {"from_attributes": True}
 
@@ -47,22 +52,31 @@ class ActResponse(BaseModel):
 # Section Schemas
 # ============================================================
 
+
 class SectionCreate(BaseModel):
     """Schema for creating a new Section."""
-    id: str = Field(..., description="Deterministic section ID: sec_{act}_{num}_{chunk}")
+
+    id: str = Field(
+        ..., description="Deterministic section ID: sec_{act}_{num}_{chunk}"
+    )
     act_id: str = Field(..., description="Parent Act identifier")
-    parent_id: Optional[str] = Field(None, description="Parent section (for sub-sections)")
+    parent_id: Optional[str] = Field(
+        None, description="Parent section (for sub-sections)"
+    )
     number: Optional[str] = Field(None, description="Section number, e.g. '185', '10A'")
     title: Optional[str] = Field(None, description="Section title text")
     full_text: str = Field(..., description="Complete section body text")
     effective_date: Optional[date] = None
     status: str = Field("active")
-    chapter: Optional[str] = Field(None, description="Chapter context, e.g. 'CHAPTER XII'")
+    chapter: Optional[str] = Field(
+        None, description="Chapter context, e.g. 'CHAPTER XII'"
+    )
     part: Optional[str] = Field(None, description="Part context, e.g. 'PART I'")
 
 
 class SectionResponse(BaseModel):
     """Schema for Section in API responses."""
+
     id: str
     act_id: str
     parent_id: Optional[str] = None
@@ -79,12 +93,15 @@ class SectionResponse(BaseModel):
 
 class SectionBrief(BaseModel):
     """Lightweight section representation for search results."""
+
     id: str
     act_id: str
     number: Optional[str] = None
     title: Optional[str] = None
     chapter: Optional[str] = None
-    text_preview: Optional[str] = Field(None, description="First 200 chars of full_text")
+    text_preview: Optional[str] = Field(
+        None, description="First 200 chars of full_text"
+    )
 
     model_config = {"from_attributes": True}
 
@@ -93,8 +110,10 @@ class SectionBrief(BaseModel):
 # Amendment Schemas
 # ============================================================
 
+
 class AmendmentCreate(BaseModel):
     """Schema for creating an Amendment record."""
+
     id: str
     target_section_id: str
     amending_act_id: Optional[str] = None
@@ -108,6 +127,7 @@ class AmendmentCreate(BaseModel):
 
 class AmendmentResponse(BaseModel):
     """Schema for Amendment in API responses."""
+
     id: str
     target_section_id: str
     amending_act_id: Optional[str] = None
@@ -123,15 +143,20 @@ class AmendmentResponse(BaseModel):
 # Search Schemas
 # ============================================================
 
+
 class SearchRequest(BaseModel):
     """Schema for search queries."""
+
     query: str = Field(..., min_length=1, description="Natural language search query")
     top_k: int = Field(10, ge=1, le=50, description="Number of results to return")
-    filters: Optional[dict] = Field(None, description="Optional filters (act_id, year, etc.)")
+    filters: Optional[dict] = Field(
+        None, description="Optional filters (act_id, year, etc.)"
+    )
 
 
 class SearchResult(BaseModel):
     """A single search result with relevance score."""
+
     chunk_id: str
     section_id: str
     act_id: str
@@ -141,11 +166,14 @@ class SearchResult(BaseModel):
     text: str
     score: float = Field(..., description="Relevance score (higher = more relevant)")
     source: str = Field(..., description="Retrieval source: qdrant | postgres | neo4j")
-    reranker_score: Optional[float] = Field(None, description="Cross-encoder reranker score (if reranking enabled)")
+    reranker_score: Optional[float] = Field(
+        None, description="Cross-encoder reranker score (if reranking enabled)"
+    )
 
 
 class SearchResponse(BaseModel):
     """Response containing ranked search results."""
+
     query: str
     results: list[SearchResult]
     total_results: int
@@ -156,9 +184,13 @@ class SearchResponse(BaseModel):
 # Health Check
 # ============================================================
 
+
 class HealthResponse(BaseModel):
     """Health check response showing system component status."""
-    status: str = Field(..., description="Overall status: healthy | degraded | unhealthy")
+
+    status: str = Field(
+        ..., description="Overall status: healthy | degraded | unhealthy"
+    )
     database: str = Field(..., description="PostgreSQL connection status")
     qdrant: str = Field(..., description="Qdrant vector store status")
     neo4j: str = Field(..., description="Neo4j knowledge graph status")
@@ -169,21 +201,32 @@ class HealthResponse(BaseModel):
 # Q&A Schemas (LangGraph Pipeline Output Contract)
 # ============================================================
 
+
 class QARequest(BaseModel):
     """Request schema for the Q&A endpoint."""
+
     query: str = Field(..., min_length=1, description="Natural language legal question")
-    filters: Optional[dict] = Field(None, description="Optional metadata filters (act_id, year, chapter)")
+    filters: Optional[dict] = Field(
+        None, description="Optional metadata filters (act_id, year, chapter)"
+    )
 
 
 class QACitation(BaseModel):
     """A single verified citation from the LLM response."""
+
     chunk_id: str = Field(..., description="ID of the cited chunk from context")
     section_id: str = Field("", description="Parent section ID")
     act_id: str = Field("", description="Parent act ID")
-    section_number: Optional[str] = Field(None, description="Section number, e.g. '185'")
+    section_number: Optional[str] = Field(
+        None, description="Section number, e.g. '185'"
+    )
     section_title: Optional[str] = Field(None, description="Section title text")
-    quote: Optional[str] = Field(None, description="Relevant quoted text from the section")
-    relevance_score: Optional[float] = Field(None, description="Reranker or retrieval score")
+    quote: Optional[str] = Field(
+        None, description="Relevant quoted text from the section"
+    )
+    relevance_score: Optional[float] = Field(
+        None, description="Reranker or retrieval score"
+    )
 
 
 class QAResponse(BaseModel):
@@ -193,10 +236,21 @@ class QAResponse(BaseModel):
     Implements the strict JSON output contract (rules.md §7):
     answer text, verified citations array, verified boolean, metadata.
     """
+
     query: str = Field(..., description="Original user query")
-    intent: str = Field(..., description="Classified intent: qa | compliance | amendment | search")
-    answer: str = Field(..., description="LLM-generated answer based on retrieved context")
-    citations: list[QACitation] = Field(default_factory=list, description="Verified source citations")
+    intent: str = Field(
+        ..., description="Classified intent: qa | compliance | amendment | search"
+    )
+    answer: str = Field(
+        ..., description="LLM-generated answer based on retrieved context"
+    )
+    citations: list[QACitation] = Field(
+        default_factory=list, description="Verified source citations"
+    )
     verified: bool = Field(..., description="True if all citations passed verification")
-    confidence_score: float = Field(..., ge=0, le=1, description="Multi-signal confidence (0.0-1.0)")
-    processing_metadata: dict = Field(default_factory=dict, description="Timing, model, retrieval counts")
+    confidence_score: float = Field(
+        ..., ge=0, le=1, description="Multi-signal confidence (0.0-1.0)"
+    )
+    processing_metadata: dict = Field(
+        default_factory=dict, description="Timing, model, retrieval counts"
+    )

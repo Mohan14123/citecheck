@@ -4,7 +4,6 @@ Tests for backend.app.graph.nodes.format — Output Formatting Node.
 Tests confidence scoring and metadata assembly.
 """
 
-
 from backend.app.graph.nodes.format import _compute_confidence, format_node
 
 
@@ -69,7 +68,9 @@ class TestComputeConfidence:
         state = {
             "verified": True,
             "citations": [{"chunk_id": f"c{i}"} for i in range(10)],
-            "reranked_results": [{"reranker_score": 2.0} for _ in range(6)],  # Abnormally high
+            "reranked_results": [
+                {"reranker_score": 2.0} for _ in range(6)
+            ],  # Abnormally high
             "qdrant_results": [{"x": 1}],
             "postgres_results": [{"x": 1}],
             "neo4j_results": [{"x": 1}],

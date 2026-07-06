@@ -91,21 +91,23 @@ def write_to_postgres(
 
         # --- Upsert Sections ---
         existing_section_ids = set(
-            row[0] for row in
-            db.query(Section.id).filter(Section.act_id == act_id).all()
+            row[0]
+            for row in db.query(Section.id).filter(Section.act_id == act_id).all()
         )
 
         for section_data in sections:
             if section_data.id in existing_section_ids:
                 # Update existing section
-                db.query(Section).filter(Section.id == section_data.id).update({
-                    "number": section_data.number,
-                    "title": section_data.title,
-                    "full_text": section_data.full_text,
-                    "chapter": section_data.chapter,
-                    "part": section_data.part,
-                    "parent_id": None,  # parent_id is chapter context, not a section FK
-                })
+                db.query(Section).filter(Section.id == section_data.id).update(
+                    {
+                        "number": section_data.number,
+                        "title": section_data.title,
+                        "full_text": section_data.full_text,
+                        "chapter": section_data.chapter,
+                        "part": section_data.part,
+                        "parent_id": None,  # parent_id is chapter context, not a section FK
+                    }
+                )
                 stats["sections_updated"] += 1
             else:
                 # Insert new section

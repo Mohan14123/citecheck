@@ -33,6 +33,7 @@ def _get_reranker():
         logger.info("Loading BGE-Reranker-v2-m3 on CPU...")
         start = time.time()
         from FlagEmbedding import FlagReranker
+
         _reranker_model = FlagReranker(
             settings.RERANKER_MODEL,
             use_fp16=False,  # CPU — no fp16
@@ -112,9 +113,7 @@ class RerankerAgent:
             if isinstance(scores, (int, float)):
                 scores = [scores]
 
-            logger.info(
-                f"Reranker scored {len(pairs)} pairs in {elapsed:.2f}s"
-            )
+            logger.info(f"Reranker scored {len(pairs)} pairs in {elapsed:.2f}s")
 
             # Attach scores to chunks and sort
             scored_chunks = []

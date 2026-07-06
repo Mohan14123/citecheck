@@ -44,9 +44,7 @@ class Neo4jSearchAgent:
         # Verify connectivity at init
         try:
             self._driver.verify_connectivity()
-            logger.info(
-                f"Neo4jSearchAgent initialized: {settings.NEO4J_URI}"
-            )
+            logger.info(f"Neo4jSearchAgent initialized: {settings.NEO4J_URI}")
         except Exception as e:
             logger.error(f"Neo4j connection failed: {e}")
             raise
@@ -97,7 +95,9 @@ class Neo4jSearchAgent:
                     """
                     UNWIND $seed_ids AS seed_id
                     MATCH (seed:Section {section_id: seed_id})
-                    MATCH (seed)-[r:REFERENCES|ENFORCED_BY|IMPOSES*1..""" + str(min(max_hops, 5)) + """]->(related)
+                    MATCH (seed)-[r:REFERENCES|ENFORCED_BY|IMPOSES*1.."""
+                    + str(min(max_hops, 5))
+                    + """]->(related)
                     WHERE related:Section AND related.section_id <> seed_id
                     WITH DISTINCT related, seed,
                          min(size(r)) AS hop_distance
@@ -146,17 +146,19 @@ class Neo4jSearchAgent:
             hop_distance = record["hop_distance"]
             score = 1.0 / (1.0 + hop_distance)
 
-            results.append({
-                "chunk_id": f"{section_id}_neo4j",
-                "section_id": section_id,
-                "act_id": record["act_id"] or "",
-                "section_number": record["section_number"] or "",
-                "section_title": record["section_title"] or "",
-                "chapter": record["chapter"] or "",
-                "text": "",  # Neo4j doesn't store full text — will be enriched by RRF
-                "score": score,
-                "source": "neo4j",
-            })
+            results.append(
+                {
+                    "chunk_id": f"{section_id}_neo4j",
+                    "section_id": section_id,
+                    "act_id": record["act_id"] or "",
+                    "section_number": record["section_number"] or "",
+                    "section_title": record["section_title"] or "",
+                    "chapter": record["chapter"] or "",
+                    "text": "",  # Neo4j doesn't store full text — will be enriched by RRF
+                    "score": score,
+                    "source": "neo4j",
+                }
+            )
 
         # Graph expansion (CHG-011): get 1-hop neighbors of traversal results
         if enable_expansion and results:
@@ -215,17 +217,19 @@ class Neo4jSearchAgent:
             if section_id in exclude_ids:
                 continue
 
-            neighbors.append({
-                "chunk_id": f"{section_id}_neo4j_exp",
-                "section_id": section_id,
-                "act_id": record["act_id"] or "",
-                "section_number": record["section_number"] or "",
-                "section_title": record["section_title"] or "",
-                "chapter": record["chapter"] or "",
-                "text": "",
-                "score": 0.1,  # Low score for expansion results
-                "source": "neo4j",
-            })
+            neighbors.append(
+                {
+                    "chunk_id": f"{section_id}_neo4j_exp",
+                    "section_id": section_id,
+                    "act_id": record["act_id"] or "",
+                    "section_number": record["section_number"] or "",
+                    "section_title": record["section_title"] or "",
+                    "chapter": record["chapter"] or "",
+                    "text": "",
+                    "score": 0.1,  # Low score for expansion results
+                    "source": "neo4j",
+                }
+            )
 
         return neighbors
 

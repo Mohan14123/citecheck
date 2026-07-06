@@ -124,7 +124,9 @@ def merge_results(
             sources_by_key[key].add(source)
 
             # Keep result with longest text
-            if key not in best_result or len(r.get("text", "")) > len(best_result[key].get("text", "")):
+            if key not in best_result or len(r.get("text", "")) > len(
+                best_result[key].get("text", "")
+            ):
                 best_result[key] = r.copy()
 
     # Assemble merged results with RRF scores

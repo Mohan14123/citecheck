@@ -5,8 +5,10 @@ Exhaustive tests of the set-difference logic, text verification,
 and edge cases.
 """
 
-
-from backend.app.agents.citation_verification import verify_citations, VerificationResult
+from backend.app.agents.citation_verification import (
+    verify_citations,
+    VerificationResult,
+)
 
 
 class TestVerifyCitationsIdCheck:
@@ -107,39 +109,47 @@ class TestVerifyCitationsTextCheck:
 
     def test_valid_quote(self, sample_context_chunks):
         """Quote that appears in chunk text → no invalid_quotes."""
-        citations = [{
-            "chunk_id": "companies_act_2013_s185_chunk_0",
-            "quote": "No company shall directly or indirectly advance any loan",
-        }]
+        citations = [
+            {
+                "chunk_id": "companies_act_2013_s185_chunk_0",
+                "quote": "No company shall directly or indirectly advance any loan",
+            }
+        ]
         result = verify_citations(citations, sample_context_chunks)
         assert result.verified is True
         assert result.invalid_quotes == []
 
     def test_invalid_quote(self, sample_context_chunks):
         """Fabricated quote → detected."""
-        citations = [{
-            "chunk_id": "companies_act_2013_s185_chunk_0",
-            "quote": "This is completely fabricated legal text that was never written in any legislation whatsoever in history",
-        }]
+        citations = [
+            {
+                "chunk_id": "companies_act_2013_s185_chunk_0",
+                "quote": "This is completely fabricated legal text that was never written in any legislation whatsoever in history",
+            }
+        ]
         result = verify_citations(citations, sample_context_chunks)
         assert result.verified is False
         assert len(result.invalid_quotes) > 0
 
     def test_case_insensitive_quote_match(self, sample_context_chunks):
         """Quotes should match case-insensitively."""
-        citations = [{
-            "chunk_id": "companies_act_2013_s185_chunk_0",
-            "quote": "NO COMPANY SHALL DIRECTLY OR INDIRECTLY ADVANCE ANY LOAN",
-        }]
+        citations = [
+            {
+                "chunk_id": "companies_act_2013_s185_chunk_0",
+                "quote": "NO COMPANY SHALL DIRECTLY OR INDIRECTLY ADVANCE ANY LOAN",
+            }
+        ]
         result = verify_citations(citations, sample_context_chunks)
         assert result.verified is True
 
     def test_empty_quote_skipped(self, sample_context_chunks):
         """Empty quotes are not verified."""
-        citations = [{
-            "chunk_id": "companies_act_2013_s185_chunk_0",
-            "quote": "",
-        }]
+        citations = [
+            {
+                "chunk_id": "companies_act_2013_s185_chunk_0",
+                "quote": "",
+            }
+        ]
         result = verify_citations(citations, sample_context_chunks)
         assert result.verified is True
 

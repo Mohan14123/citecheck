@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 # ── Optional Query Rewriting Node ────────────────────────────
 
+
 def query_rewrite_node(state: PipelineState) -> dict:
     """
     Optional LangGraph node: Rewrite query for better retrieval (CHG-006).
@@ -58,6 +59,7 @@ def query_rewrite_node(state: PipelineState) -> dict:
 
     try:
         from backend.app.agents.reasoning import get_reasoner
+
         reasoner = get_reasoner()
         rewritten = reasoner.rewrite_query(query, intent)
         return {"rewritten_query": rewritten}
@@ -67,6 +69,7 @@ def query_rewrite_node(state: PipelineState) -> dict:
 
 
 # ── Graph Builder ────────────────────────────────────────────
+
 
 def build_qa_graph() -> Any:
     """

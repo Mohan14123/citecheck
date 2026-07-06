@@ -51,9 +51,7 @@ def rerank_node(state: PipelineState) -> dict:
         reranked = rrf_results[:rerank_top_n]
 
     elapsed = round((time.time() - start) * 1000, 1)
-    logger.info(
-        f"Reranking: {len(rrf_results)} → {len(reranked)} chunks ({elapsed}ms)"
-    )
+    logger.info(f"Reranking: {len(rrf_results)} → {len(reranked)} chunks ({elapsed}ms)")
 
     return {
         "reranked_results": reranked,

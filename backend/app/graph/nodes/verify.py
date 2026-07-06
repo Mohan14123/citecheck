@@ -86,9 +86,7 @@ def should_retry(state: PipelineState) -> str:
     # retry_count=1 means first attempt done, can retry once
     # retry_count=2 means retry already done, must proceed
     if retry_count <= 1:
-        logger.info(
-            f"Verification failed, retry_count={retry_count} → retrying"
-        )
+        logger.info(f"Verification failed, retry_count={retry_count} → retrying")
         return "retry"
     else:
         logger.warning(

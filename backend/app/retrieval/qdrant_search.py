@@ -37,6 +37,7 @@ def _get_embedder():
         logger.info("Loading BGE-M3 embedding model on CPU for search...")
         start = time.time()
         from FlagEmbedding import BGEM3FlagModel
+
         _embedder = BGEM3FlagModel(
             settings.EMBEDDING_MODEL,
             use_fp16=False,  # CPU — no fp16
@@ -75,8 +76,7 @@ class QdrantSearchAgent:
         self._client = QdrantClient(url=settings.QDRANT_URL, timeout=30)
         self._collection = settings.QDRANT_COLLECTION
         logger.info(
-            f"QdrantSearchAgent initialized: "
-            f"{settings.QDRANT_URL}/{self._collection}"
+            f"QdrantSearchAgent initialized: {settings.QDRANT_URL}/{self._collection}"
         )
 
     def _build_filter(self, filters: Optional[dict] = None) -> Optional[Filter]:
@@ -205,17 +205,19 @@ class QdrantSearchAgent:
             if len(text) > 500:
                 text = text[:500] + "..."
 
-            results.append({
-                "chunk_id": payload.get("chunk_id", str(hit.id)),
-                "section_id": payload.get("section_id", ""),
-                "act_id": payload.get("act_id", ""),
-                "section_number": payload.get("section_number", ""),
-                "section_title": payload.get("section_title", ""),
-                "chapter": payload.get("chapter", ""),
-                "text": text,
-                "score": float(hit.score),
-                "source": "qdrant",
-            })
+            results.append(
+                {
+                    "chunk_id": payload.get("chunk_id", str(hit.id)),
+                    "section_id": payload.get("section_id", ""),
+                    "act_id": payload.get("act_id", ""),
+                    "section_number": payload.get("section_number", ""),
+                    "section_title": payload.get("section_title", ""),
+                    "chapter": payload.get("chapter", ""),
+                    "text": text,
+                    "score": float(hit.score),
+                    "source": "qdrant",
+                }
+            )
 
         return results
 

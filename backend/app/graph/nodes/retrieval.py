@@ -26,6 +26,7 @@ def _run_qdrant(query: str, top_k: int, filters: Optional[dict]) -> list[dict]:
     """Execute Qdrant semantic search (thread-safe)."""
     try:
         from backend.app.retrieval.qdrant_search import get_qdrant_agent
+
         agent = get_qdrant_agent()
         results = agent.search(query=query, top_k=top_k, filters=filters)
         logger.info(f"  Qdrant: {len(results)} results")
@@ -36,7 +37,8 @@ def _run_qdrant(query: str, top_k: int, filters: Optional[dict]) -> list[dict]:
 
 
 def _run_postgres(
-    query: str, top_k: int,
+    query: str,
+    top_k: int,
     act_id_filter: Optional[str],
     year_filter: Optional[int],
     chapter_filter: Optional[str],
@@ -44,12 +46,15 @@ def _run_postgres(
     """Execute PostgreSQL keyword search with its own session (thread-safe)."""
     try:
         from backend.app.retrieval.postgres_search import get_postgres_agent
+
         agent = get_postgres_agent()
         # Create a dedicated session for this thread
         db: Session = SessionLocal()
         try:
             results = agent.search(
-                query=query, db=db, top_k=top_k,
+                query=query,
+                db=db,
+                top_k=top_k,
                 act_id_filter=act_id_filter,
                 year_filter=year_filter,
                 chapter_filter=chapter_filter,
@@ -67,6 +72,7 @@ def _run_neo4j(seed_ids: list[str], max_hops: int, max_results: int) -> list[dic
     """Execute Neo4j structural search (thread-safe)."""
     try:
         from backend.app.retrieval.neo4j_search import get_neo4j_agent
+
         agent = get_neo4j_agent()
         results = agent.search(
             seed_section_ids=seed_ids,
@@ -134,8 +140,7 @@ def retrieval_node(state: PipelineState) -> dict:
         qdrant_filters["chapter"] = chapter_filter
 
     logger.info(
-        f"Retrieval: '{query[:80]}...' "
-        f"(parallel={parallel}, filters={filters})"
+        f"Retrieval: '{query[:80]}...' (parallel={parallel}, filters={filters})"
     )
 
     qdrant_results = []
@@ -149,13 +154,20 @@ def retrieval_node(state: PipelineState) -> dict:
 
             if retrieval_cfg.get("enable_qdrant", True):
                 futures["qdrant"] = executor.submit(
-                    _run_qdrant, query, rrf_top_n, qdrant_filters or None,
+                    _run_qdrant,
+                    query,
+                    rrf_top_n,
+                    qdrant_filters or None,
                 )
 
             if retrieval_cfg.get("enable_postgres_fts", True):
                 futures["postgres"] = executor.submit(
-                    _run_postgres, query, rrf_top_n,
-                    act_id_filter, year_filter, chapter_filter,
+                    _run_postgres,
+                    query,
+                    rrf_top_n,
+                    act_id_filter,
+                    year_filter,
+                    chapter_filter,
                 )
 
             for key, future in futures.items():
@@ -173,7 +185,11 @@ def retrieval_node(state: PipelineState) -> dict:
 
         if retrieval_cfg.get("enable_postgres_fts", True):
             pg_results = _run_postgres(
-                query, rrf_top_n, act_id_filter, year_filter, chapter_filter,
+                query,
+                rrf_top_n,
+                act_id_filter,
+                year_filter,
+                chapter_filter,
             )
 
     # ── Phase 2: Neo4j structural search using seed IDs from Phase 1 ──
@@ -189,7 +205,9 @@ def retrieval_node(state: PipelineState) -> dict:
                 seed_ids.add(sid)
 
         if seed_ids:
-            neo4j_results = _run_neo4j(list(seed_ids), max_hops=3, max_results=rrf_top_n)
+            neo4j_results = _run_neo4j(
+                list(seed_ids), max_hops=3, max_results=rrf_top_n
+            )
 
     elapsed = round((time.time() - start) * 1000, 1)
     logger.info(

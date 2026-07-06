@@ -37,10 +37,7 @@ def fusion_node(state: PipelineState) -> dict:
     rrf_top_n = reranking_cfg.get("rrf_top_n", 20)
 
     # Collect non-empty result lists
-    result_lists = [
-        r for r in [qdrant_results, postgres_results, neo4j_results]
-        if r
-    ]
+    result_lists = [r for r in [qdrant_results, postgres_results, neo4j_results] if r]
 
     if not result_lists:
         logger.warning("No retrieval results for RRF fusion")
@@ -50,8 +47,6 @@ def fusion_node(state: PipelineState) -> dict:
 
     elapsed = round((time.time() - start) * 1000, 1)
     total_input = sum(len(r) for r in result_lists)
-    logger.info(
-        f"RRF fusion: {total_input} input → {len(merged)} merged ({elapsed}ms)"
-    )
+    logger.info(f"RRF fusion: {total_input} input → {len(merged)} merged ({elapsed}ms)")
 
     return {"rrf_results": merged}

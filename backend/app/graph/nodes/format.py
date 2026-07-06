@@ -58,8 +58,7 @@ def _compute_confidence(state: PipelineState) -> float:
     reranked = state.get("reranked_results", [])
     if reranked:
         avg_reranker_score = sum(
-            r.get("reranker_score", r.get("score", 0))
-            for r in reranked
+            r.get("reranker_score", r.get("score", 0)) for r in reranked
         ) / len(reranked)
         # Normalize — reranker scores are typically 0-1 after normalization
         score += 0.25 * min(avg_reranker_score, 1.0)
@@ -117,7 +116,9 @@ def format_node(state: PipelineState) -> dict:
         "citation_count": citation_count,
         "verified": state.get("verified", False),
         "invalid_citations_count": len(state.get("invalid_citations", [])),
-        "retry_count": max(0, state.get("retry_count", 0) - 1),  # Clamp to 0; reasoning increments before format runs
+        "retry_count": max(
+            0, state.get("retry_count", 0) - 1
+        ),  # Clamp to 0; reasoning increments before format runs
         "confidence_score": confidence,
     }
 

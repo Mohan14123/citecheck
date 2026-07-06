@@ -56,15 +56,17 @@ def qa_endpoint(request: QARequest):
         # Convert raw citation dicts to QACitation models
         citations = []
         for c in result.get("citations", []):
-            citations.append(QACitation(
-                chunk_id=c.get("chunk_id", ""),
-                section_id=c.get("section_id", ""),
-                act_id=c.get("act_id", ""),
-                section_number=c.get("section_number"),
-                section_title=c.get("section_title"),
-                quote=c.get("quote"),
-                relevance_score=c.get("relevance_score"),
-            ))
+            citations.append(
+                QACitation(
+                    chunk_id=c.get("chunk_id", ""),
+                    section_id=c.get("section_id", ""),
+                    act_id=c.get("act_id", ""),
+                    section_number=c.get("section_number"),
+                    section_title=c.get("section_title"),
+                    quote=c.get("quote"),
+                    relevance_score=c.get("relevance_score"),
+                )
+            )
 
         elapsed = round((time.time() - start) * 1000, 1)
         metadata = result.get("processing_metadata", {})
@@ -94,6 +96,5 @@ def qa_endpoint(request: QARequest):
         elapsed = round((time.time() - start) * 1000, 1)
         logger.error(f"QA endpoint error after {elapsed}ms: {e}")
         raise HTTPException(
-            status_code=500,
-            detail=f"Pipeline execution failed: {str(e)}"
+            status_code=500, detail=f"Pipeline execution failed: {str(e)}"
         )

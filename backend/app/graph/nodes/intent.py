@@ -22,27 +22,73 @@ logger = logging.getLogger(__name__)
 # ── Keyword Heuristic Patterns ────────────────────────────────
 
 COMPLIANCE_KEYWORDS = {
-    "comply", "compliance", "obligation", "obligatory", "mandatory",
-    "penalty", "penalties", "fine", "fines", "punish", "punishment",
-    "deadline", "time limit", "within days", "imprisonment",
-    "liable", "liability", "contravention", "violation", "offence",
-    "offense", "regulatory", "requirement", "shall be punishable",
-    "shall be liable", "not exceeding", "rupees",
+    "comply",
+    "compliance",
+    "obligation",
+    "obligatory",
+    "mandatory",
+    "penalty",
+    "penalties",
+    "fine",
+    "fines",
+    "punish",
+    "punishment",
+    "deadline",
+    "time limit",
+    "within days",
+    "imprisonment",
+    "liable",
+    "liability",
+    "contravention",
+    "violation",
+    "offence",
+    "offense",
+    "regulatory",
+    "requirement",
+    "shall be punishable",
+    "shall be liable",
+    "not exceeding",
+    "rupees",
 }
 
 AMENDMENT_KEYWORDS = {
-    "amend", "amendment", "amended", "amendments",
-    "change", "changed", "changes", "modify", "modified", "modification",
-    "substituted", "substitution", "inserted", "insertion",
-    "deleted", "deletion", "omitted", "omission",
-    "history", "historical", "evolution", "previous version",
-    "repealed", "repeal", "superseded",
+    "amend",
+    "amendment",
+    "amended",
+    "amendments",
+    "change",
+    "changed",
+    "changes",
+    "modify",
+    "modified",
+    "modification",
+    "substituted",
+    "substitution",
+    "inserted",
+    "insertion",
+    "deleted",
+    "deletion",
+    "omitted",
+    "omission",
+    "history",
+    "historical",
+    "evolution",
+    "previous version",
+    "repealed",
+    "repeal",
+    "superseded",
 }
 
 SEARCH_KEYWORDS = {
-    "find", "search", "look up", "locate",
-    "section number", "section", "clause",
-    "what does section", "show me section",
+    "find",
+    "search",
+    "look up",
+    "locate",
+    "section number",
+    "section",
+    "clause",
+    "what does section",
+    "show me section",
 }
 
 
@@ -53,7 +99,7 @@ def _heuristic_classify(query: str) -> str:
     Fast fallback when LLM-based classification is disabled.
     """
     query_lower = query.lower()
-    query_words = set(re.findall(r'\b\w+\b', query_lower))
+    query_words = set(re.findall(r"\b\w+\b", query_lower))
 
     # Score each category by keyword overlap
     compliance_score = len(query_words & COMPLIANCE_KEYWORDS)
@@ -61,20 +107,34 @@ def _heuristic_classify(query: str) -> str:
     search_score = len(query_words & SEARCH_KEYWORDS)
 
     # Check for phrase patterns
-    if re.search(r'section\s+\d+', query_lower):
+    if re.search(r"section\s+\d+", query_lower):
         search_score += 2
 
-    if any(phrase in query_lower for phrase in [
-        "what is the penalty", "what are the penalties",
-        "what are the obligations", "compliance requirements",
-        "shall be punishable", "shall be liable",
-    ]):
+    if any(
+        phrase in query_lower
+        for phrase in [
+            "what is the penalty",
+            "what are the penalties",
+            "what are the obligations",
+            "compliance requirements",
+            "shall be punishable",
+            "shall be liable",
+        ]
+    ):
         compliance_score += 3
 
-    if any(phrase in query_lower for phrase in [
-        "how has", "how was", "what changed", "amendment history",
-        "previous version", "was amended", "was modified",
-    ]):
+    if any(
+        phrase in query_lower
+        for phrase in [
+            "how has",
+            "how was",
+            "what changed",
+            "amendment history",
+            "previous version",
+            "was amended",
+            "was modified",
+        ]
+    ):
         amendment_score += 3
 
     # Pick highest score; default to "qa"
@@ -118,12 +178,12 @@ def intent_node(state: PipelineState) -> dict:
         # LLM-based classification (default per user preference)
         try:
             from backend.app.agents.reasoning import get_reasoner
+
             reasoner = get_reasoner()
             intent = reasoner.classify_intent(query)
         except Exception as e:
             logger.error(
-                f"LLM intent classification failed: {e}, "
-                f"falling back to heuristic"
+                f"LLM intent classification failed: {e}, falling back to heuristic"
             )
             intent = _heuristic_classify(query)
     else:

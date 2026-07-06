@@ -2,8 +2,6 @@
 Tests for backend.app.graph.nodes.fusion — RRF Fusion Node.
 """
 
-
-
 from backend.app.graph.nodes.fusion import fusion_node
 
 
@@ -41,10 +39,22 @@ class TestFusionNode:
                 {"chunk_id": "c1", "text": "text1", "score": 0.9, "source": "qdrant"},
             ],
             "postgres_results": [
-                {"chunk_id": "c2", "section_id": "s2", "text": "text2", "score": 0.8, "source": "postgres"},
+                {
+                    "chunk_id": "c2",
+                    "section_id": "s2",
+                    "text": "text2",
+                    "score": 0.8,
+                    "source": "postgres",
+                },
             ],
             "neo4j_results": [
-                {"chunk_id": "c3_neo4j", "section_id": "s3", "text": "text3", "score": 0.7, "source": "neo4j"},
+                {
+                    "chunk_id": "c3_neo4j",
+                    "section_id": "s3",
+                    "text": "text3",
+                    "score": 0.7,
+                    "source": "neo4j",
+                },
             ],
         }
         result = fusion_node(state)
@@ -54,7 +64,12 @@ class TestFusionNode:
         """Same chunk_id from multiple sources gets deduplicated."""
         state = {
             "qdrant_results": [
-                {"chunk_id": "c1", "text": "long text here", "score": 0.9, "source": "qdrant"},
+                {
+                    "chunk_id": "c1",
+                    "text": "long text here",
+                    "score": 0.9,
+                    "source": "qdrant",
+                },
             ],
             "postgres_results": [
                 {"chunk_id": "c1", "text": "short", "score": 0.8, "source": "postgres"},

@@ -76,7 +76,9 @@ def mock_pipeline_config(monkeypatch):
     config.get_pipeline_config.cache_clear()
 
     # Patch the underlying loader so ALL imported references to get_pipeline_config use this
-    monkeypatch.setattr(config, "_load_pipeline_config", lambda path: TEST_PIPELINE_CONFIG)
+    monkeypatch.setattr(
+        config, "_load_pipeline_config", lambda path: TEST_PIPELINE_CONFIG
+    )
 
     yield TEST_PIPELINE_CONFIG
 
@@ -85,6 +87,7 @@ def mock_pipeline_config(monkeypatch):
 
 
 # ── Sample Data Fixtures ─────────────────────────────────────
+
 
 @pytest.fixture
 def sample_context_chunks():
