@@ -8,7 +8,6 @@ with mocked Ollama HTTP responses.
 import json
 from unittest.mock import patch, MagicMock
 
-import pytest
 
 from backend.app.agents.reasoning import (
     _extract_json,
@@ -189,7 +188,7 @@ class TestOllamaReasonerGenerate:
         mock_client_cls.return_value = mock_client
 
         reasoner = OllamaReasoner()
-        result = reasoner.generate(
+        reasoner.generate(
             query="test",
             context_chunks=[{"chunk_id": "c1", "text": "text"}],
             retry_context={"invalid_ids": ["FAKE_ID"]},

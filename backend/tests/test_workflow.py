@@ -7,7 +7,6 @@ fully mocked node functions.
 
 from unittest.mock import patch, MagicMock
 
-import pytest
 
 from backend.app.graph.workflow import build_qa_graph, invoke_qa_pipeline, get_qa_graph
 
@@ -97,7 +96,7 @@ class TestInvokeQaPipeline:
         }
         mock_get_graph.return_value = mock_graph
 
-        result = invoke_qa_pipeline(
+        invoke_qa_pipeline(
             "test",
             filters={"act_id": "companies_act_2013", "year": 2013},
         )

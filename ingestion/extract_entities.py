@@ -443,12 +443,12 @@ if __name__ == "__main__":
     entities = extract_entities(sections)
 
     # Print sample entities
-    print(f"\n--- Sample entities (first 30) ---\n")
+    print("\n--- Sample entities (first 30) ---\n")
     for e in entities[:30]:
         print(f"  [{e.label:12s}] {e.text[:60]:60s}  (in {e.section_id})")
 
     # Also run fast regex cross-reference extraction
-    print(f"\n--- Cross-references (regex) ---\n")
+    print("\n--- Cross-references (regex) ---\n")
     refs = extract_cross_references_regex(sections)
     for r in refs[:20]:
         print(f"  {r['source_section_id']} -> Section {r['target_section_number']} of {r['target_act_name']}")

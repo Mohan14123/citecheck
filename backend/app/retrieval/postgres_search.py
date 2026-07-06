@@ -14,10 +14,9 @@ Usage:
 import logging
 from typing import Optional
 
-from sqlalchemy import text as sa_text, func
+from sqlalchemy import text as sa_text
 from sqlalchemy.orm import Session
 
-from backend.app.models.db_models import Section
 
 logger = logging.getLogger(__name__)
 

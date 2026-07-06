@@ -15,8 +15,8 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # Import our models so Alembic can detect them for autogenerate
-from backend.app.database import Base
-from backend.app.models.db_models import Act, Section, Amendment  # noqa: F401
+from backend.app.database import Base  # noqa: E402
+from backend.app.models.db_models import Act, Section, Amendment  # noqa: F401, E402
 
 target_metadata = Base.metadata
 

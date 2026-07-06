@@ -18,7 +18,7 @@ import time
 from typing import Optional
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import Filter, FieldCondition, MatchValue, Range
+from qdrant_client.models import Filter, FieldCondition, MatchValue
 
 from backend.app.config import get_settings, get_pipeline_config
 

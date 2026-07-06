@@ -5,7 +5,6 @@ Tests the verify_node LangGraph function and the should_retry conditional
 edge function that drives the citation retry loop.
 """
 
-import pytest
 
 from backend.app.graph.nodes.verify import verify_node, should_retry
 

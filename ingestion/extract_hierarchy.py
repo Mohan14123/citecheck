@@ -125,7 +125,7 @@ def _find_body_start(text: str) -> int:
 def _extract_chapter_title(text: str, chapter_end: int, next_start: int) -> str:
     """Extract the title line that typically follows a CHAPTER marker."""
     region = text[chapter_end:min(chapter_end + 300, next_start)]
-    lines = [l.strip() for l in region.split("\n") if l.strip()]
+    lines = [line_str.strip() for line_str in region.split("\n") if line_str.strip()]
     for line in lines[:3]:
         if CHAPTER_TITLE_PATTERN.match(line) and len(line) > 3:
             return line
@@ -194,7 +194,7 @@ def extract_hierarchy(
 
         section_num = match.group(1).strip().strip("*")
         title = match.group(2).strip().rstrip(".").strip("*").strip()
-        body_start_text = match.group(3).strip()
+        # match.group(3) is the body start text, but it is currently unused here
 
         # Skip if title is very short or looks like a footnote reference
         if len(title) < 3:
@@ -314,7 +314,7 @@ if __name__ == "__main__":
         print()
 
     # Summary stats
-    print(f"\n--- Summary ---")
+    print("\n--- Summary ---")
     print(f"Total sections: {len(sections)}")
     unique_chapters = set(s.chapter for s in sections if s.chapter)
     print(f"Unique chapters: {len(unique_chapters)}")

@@ -4,7 +4,6 @@ Tests for backend.app.graph.nodes.format — Output Formatting Node.
 Tests confidence scoring and metadata assembly.
 """
 
-import pytest
 
 from backend.app.graph.nodes.format import _compute_confidence, format_node
 

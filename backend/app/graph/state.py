@@ -8,7 +8,7 @@ The state captures the full lifecycle of a query:
   Input → Intent → Retrieval → Fusion → Reranking → Reasoning → Verification → Output
 """
 
-from typing import Any, Optional, TypedDict
+from typing import Any, TypedDict
 
 
 class Citation(TypedDict, total=False):

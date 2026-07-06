@@ -163,7 +163,7 @@ def health_check(db: Session = Depends(get_db)):
 
 
 # --- Routers ---
-from backend.app.routers import search, qa
+from backend.app.routers import search, qa  # noqa: E402
 app.include_router(search.router, prefix="/v1", tags=["Search"])
 app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
 

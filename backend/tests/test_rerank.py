@@ -5,9 +5,8 @@ The reranker is disabled in test config (enable_reranker: false),
 so these tests verify passthrough behavior.
 """
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
-import pytest
 
 from backend.app.graph.nodes.rerank import rerank_node
 

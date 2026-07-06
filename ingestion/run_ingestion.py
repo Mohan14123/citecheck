@@ -31,14 +31,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingestion.parse_pdf import parse_pdf
 from ingestion.parse_markdown import parse_markdown
-from ingestion.extract_hierarchy import extract_hierarchy, SectionData
+from ingestion.extract_hierarchy import extract_hierarchy
 from ingestion.extract_entities import (
     extract_entities,
     extract_cross_references_regex,
     LegalEntity,
     _load_nlp,
 )
-from ingestion.hierarchical_chunker import hierarchical_chunk, LegalChunk
+from ingestion.hierarchical_chunker import hierarchical_chunk
 
 logger = logging.getLogger(__name__)
 

@@ -7,7 +7,6 @@ avoid external dependencies (Qdrant, Neo4j, PostgreSQL, Ollama).
 
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 

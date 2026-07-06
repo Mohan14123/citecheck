@@ -10,12 +10,11 @@ The Section model includes a tsvector column for PostgreSQL full-text search,
 auto-updated via a database trigger on INSERT/UPDATE.
 """
 
-from datetime import datetime, date
-from typing import Optional
+from datetime import datetime
 
 from sqlalchemy import (
     Column, String, Integer, Text, Date, DateTime,
-    ForeignKey, Index, func, text as sa_text,
+    ForeignKey, Index,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import TSVECTOR

@@ -1,12 +1,9 @@
 import pytest
-import tempfile
-import os
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 # Import the parsers
 from ingestion.parse_markdown import parse_markdown
-from ingestion.parse_pdf import parse_pdf, _extract_with_pdfminer, _extract_with_ocr
+from ingestion.parse_pdf import parse_pdf
 
 def test_parse_markdown(tmp_path):
     """Test that the markdown parser correctly strips formatting but keeps structure."""

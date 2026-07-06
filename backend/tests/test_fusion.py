@@ -2,9 +2,7 @@
 Tests for backend.app.graph.nodes.fusion — RRF Fusion Node.
 """
 
-from unittest.mock import patch
 
-import pytest
 
 from backend.app.graph.nodes.fusion import fusion_node
 

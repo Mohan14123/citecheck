@@ -5,7 +5,6 @@ Tests both the keyword heuristic and the LangGraph node function.
 LLM-based classification is tested with mocked Ollama responses.
 """
 
-from unittest.mock import patch, MagicMock
 
 import pytest
 

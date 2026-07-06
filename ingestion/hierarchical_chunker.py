@@ -19,7 +19,7 @@ Usage:
 
 import logging
 import re
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass
 from typing import Optional
 
 logger = logging.getLogger(__name__)

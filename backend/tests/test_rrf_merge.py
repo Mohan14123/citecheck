@@ -2,7 +2,6 @@
 Tests for backend.app.retrieval.rrf_merge — Reciprocal Rank Fusion.
 """
 
-import pytest
 
 from backend.app.retrieval.rrf_merge import reciprocal_rank_fusion, merge_results, _get_merge_key
 

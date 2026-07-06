@@ -5,7 +5,6 @@ Exhaustive tests of the set-difference logic, text verification,
 and edge cases.
 """
 
-import pytest
 
 from backend.app.agents.citation_verification import verify_citations, VerificationResult
 
