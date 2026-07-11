@@ -354,58 +354,58 @@ Each phase is designed to be independently testable. We never break a working sy
 - [ ] Cross-store validation (PostgreSQL vs Qdrant vs Neo4j counts)
 
 ### Phase 2 — Retrieval Layer Replacement (Days 5–7)
-- [ ] Implement `backend/app/retrieval/qdrant_search.py`
-  - [ ] BGE-M3 query embedding
-  - [ ] Qdrant search with metadata filtering (CHG-004)
-  - [ ] Return top-20 results with chunk_id, text, score, metadata
-- [ ] Implement `backend/app/retrieval/neo4j_search.py`
-  - [ ] Cypher variable-length traversal (REFERENCES, AMENDS depth 1–3)
-  - [ ] Graph expansion for related sections (CHG-011)
-- [ ] Implement `backend/app/retrieval/reranker.py`
-  - [ ] Load BGE-Reranker-v2-m3 on CPU
-  - [ ] Cross-encode query × top-20 chunks
-  - [ ] Return top-6 reranked chunks
-- [ ] Add metadata filtering to `postgres_search.py` (CHG-004)
-- [ ] Adapt `rrf_merge.py` for new result schemas
-- [ ] Update `routers/search.py` to use new retrieval agents
-- [ ] Test: POST /v1/search returns results from Qdrant + PG + Neo4j
+- [x] Implement `backend/app/retrieval/qdrant_search.py`
+  - [x] BGE-M3 query embedding
+  - [x] Qdrant search with metadata filtering (CHG-004)
+  - [x] Return top-20 results with chunk_id, text, score, metadata
+- [x] Implement `backend/app/retrieval/neo4j_search.py`
+  - [x] Cypher variable-length traversal (REFERENCES, AMENDS depth 1–3)
+  - [x] Graph expansion for related sections (CHG-011)
+- [x] Implement `backend/app/retrieval/reranker.py`
+  - [x] Load BGE-Reranker-v2-m3 on CPU
+  - [x] Cross-encode query × top-20 chunks
+  - [x] Return top-6 reranked chunks
+- [x] Add metadata filtering to `postgres_search.py` (CHG-004)
+- [x] Adapt `rrf_merge.py` for new result schemas
+- [x] Update `routers/search.py` to use new retrieval agents
+- [x] Test: POST /v1/search returns results from Qdrant + PG + Neo4j
 
 ### Phase 3 — LangGraph Orchestration (Days 8–10)
-- [ ] Define `backend/app/graph/state.py` (TypedDict state)
-- [ ] Implement individual node functions:
-  - [ ] `nodes/intent.py` — Intent classification (CHG-003)
-  - [ ] `nodes/retrieval.py` — Async parallel retrieval (CHG-005)
-  - [ ] `nodes/fusion.py` — RRF fusion
-  - [ ] `nodes/rerank.py` — Cross-encoder filtering
-  - [ ] `nodes/reasoning.py` — Qwen3-30B LLM call with prompt routing (CHG-015)
-  - [ ] `nodes/verify.py` — Citation verification (set-diff)
-  - [ ] `nodes/format.py` — Output formatter with confidence score (CHG-008)
-- [ ] Wire `backend/app/graph/workflow.py` StateGraph
-  - [ ] Conditional edges for intent dispatch
-  - [ ] Conditional edge for citation retry loop (max 1 retry)
-- [ ] Test: Invoke graph with test query, verify full flow
+- [x] Define `backend/app/graph/state.py` (TypedDict state)
+- [x] Implement individual node functions:
+  - [x] `nodes/intent.py` — Intent classification (CHG-003)
+  - [x] `nodes/retrieval.py` — Async parallel retrieval (CHG-005)
+  - [x] `nodes/fusion.py` — RRF fusion
+  - [x] `nodes/rerank.py` — Cross-encoder filtering
+  - [x] `nodes/reasoning.py` — Qwen3-30B LLM call with prompt routing (CHG-015)
+  - [x] `nodes/verify.py` — Citation verification (set-diff)
+  - [x] `nodes/format.py` — Output formatter with confidence score (CHG-008)
+- [x] Wire `backend/app/graph/workflow.py` StateGraph
+  - [x] Conditional edges for intent dispatch
+  - [x] Conditional edge for citation retry loop (max 1 retry)
+- [x] Test: Invoke graph with test query, verify full flow
 
 ### Phase 4 — Generation & Verification (Days 11–13)
-- [ ] Implement `backend/app/agents/reasoning.py`
-  - [ ] Ollama HTTP client for Qwen3-30B-A3B
-  - [ ] JSON output contract: `{answer, citations[], reasoning}`
-  - [ ] `num_ctx=8192`, `thinking=false`
-- [ ] Implement `backend/app/agents/citation_verification.py`
-  - [ ] `invalid = cited_ids - context_ids`
-  - [ ] `hallucination_detected = len(invalid) > 0`
-  - [ ] Enhanced text verification (CHG-009)
-- [ ] Implement query rewriting node (CHG-006)
-- [ ] Test: Citation verifier catches hallucinated IDs
-- [ ] Test: Retry loop fires exactly once on failure
+- [x] Implement `backend/app/agents/reasoning.py`
+  - [x] Ollama HTTP client for Qwen3-30B-A3B
+  - [x] JSON output contract: `{answer, citations[], reasoning}`
+  - [x] `num_ctx=8192`, `thinking=false`
+- [x] Implement `backend/app/agents/citation_verification.py`
+  - [x] `invalid = cited_ids - context_ids`
+  - [x] `hallucination_detected = len(invalid) > 0`
+  - [x] Enhanced text verification (CHG-009)
+- [x] Implement query rewriting node (CHG-006)
+- [x] Test: Citation verifier catches hallucinated IDs
+- [x] Test: Retry loop fires exactly once on failure
 
 ### Phase 5 — API Routers (Days 14–16)
-- [ ] Implement `routers/qa.py` — POST /v1/qa → LangGraph invocation
-- [ ] Implement `routers/amendments.py` — GET /v1/amendments/:id → Neo4j temporal query
-- [ ] Implement `routers/compliance.py` — POST /v1/compliance/extract → Neo4j + LLM
-- [ ] Implement `routers/admin.py` — POST /v1/admin/ingest → async pipeline trigger
-- [ ] Wire all routers in `main.py`
-- [ ] Test: All endpoints return correct JSON contract
-- [ ] Test: Output contract includes `verified` boolean, citations array, metadata
+- [x] Implement `routers/qa.py` — POST /v1/qa → LangGraph invocation
+- [x] Implement `routers/amendments.py` — GET /v1/amendments/:id → Neo4j temporal query
+- [x] Implement `routers/compliance.py` — POST /v1/compliance/extract → Neo4j + LLM
+- [x] Implement `routers/admin.py` — POST /v1/admin/ingest → async pipeline trigger
+- [x] Wire all routers in `main.py`
+- [x] Test: All endpoints return correct JSON contract
+- [x] Test: Output contract includes `verified` boolean, citations array, metadata
 
 ### Phase 6 — Frontend (Days 17–21)
 - [ ] Initialize Next.js 14 project in `frontend/`
