@@ -174,11 +174,10 @@ from backend.app.routers import search, qa  # noqa: E402
 app.include_router(search.router, prefix="/v1", tags=["Search"])
 app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
 
-# TODO: Wire up after Phase 5 implementation
-# from backend.app.routers import amendments, compliance, admin
-# app.include_router(amendments.router, prefix="/v1", tags=["Amendments"])
-# app.include_router(compliance.router, prefix="/v1", tags=["Compliance"])
-# app.include_router(admin.router, prefix="/v1/admin", tags=["Admin"])
+from backend.app.routers import amendments, compliance, admin
+app.include_router(amendments.router, prefix="/v1/amendments", tags=["Amendments"])
+app.include_router(compliance.router, prefix="/v1/compliance", tags=["Compliance"])
+app.include_router(admin.router, prefix="/v1/admin", tags=["Admin"])
 
 
 @app.get("/", tags=["System"])

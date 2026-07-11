@@ -1,5 +1,5 @@
 {
-  "current_task": "Phase 4 - API Routers & Integration",
+  "current_task": "Phase 6 - Frontend",
   "completed_tasks": [
     "create rules.md",
     "create skills.md",
@@ -35,10 +35,10 @@
     "Phase 2 Planning: Retrieval Layer Replacement",
     "Phase 2 - Retrieval Layer Replacement",
     "Phase 3: LangGraph Orchestration (StateGraph + nodes + conditional edges)",
-    "Phase 4: Generation & Verification (Qwen3-30B + citation verification + query rewriting)"
+    "Phase 4: Generation & Verification (Qwen3-30B + citation verification + query rewriting)",
+    "Phase 5: API Routers (qa + amendments + compliance + admin)"
   ],
   "pending_tasks": [
-    "Phase 5: API Routers (qa + amendments + compliance + admin)",
     "Phase 6: Frontend (Next.js chat UI + citation cards + diff viewer)",
     "Phase 7: Polish & Optimization (caching + confidence + testing + demo)"
   ],
