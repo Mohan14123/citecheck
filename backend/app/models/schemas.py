@@ -169,6 +169,9 @@ class SearchResult(BaseModel):
     reranker_score: Optional[float] = Field(
         None, description="Cross-encoder reranker score (if reranking enabled)"
     )
+    provenance: Optional[dict] = Field(
+        None, description="Provenance metadata (parser_version, source_file, ingestion_timestamp)"
+    )
 
 
 class SearchResponse(BaseModel):
@@ -254,3 +257,29 @@ class QAResponse(BaseModel):
     processing_metadata: dict = Field(
         default_factory=dict, description="Timing, model, retrieval counts"
     )
+
+# ============================================================
+# Analyze Schemas (Document Analyzer)
+# ============================================================
+
+
+class AnalyzeRequest(BaseModel):
+    """Request schema for Document Analyzer."""
+    document_text: Optional[str] = Field(None, description="Raw text of the document")
+    file: Optional[str] = Field(None, description="Stub for future file uploads (e.g. PDF)")
+
+
+class Violation(BaseModel):
+    """A specific legal violation found in the document."""
+    act_id: str = Field(..., description="ID of the violated act")
+    section: str = Field(..., description="Specific section violated")
+    reason: str = Field(..., description="Explanation of why it is violated")
+    penalty: str = Field(..., description="Penalty for the violation")
+
+
+class AnalyzeResponse(BaseModel):
+    """Response schema for Document Analyzer."""
+    summary: str = Field(..., description="Simplified chunks of sentences summarizing the document")
+    cause: str = Field(..., description="Primary cause or legal issue of the document")
+    violations: list[Violation] = Field(default_factory=list, description="List of identified violations")
+    processing_metadata: dict = Field(default_factory=dict, description="Metadata about the processing")

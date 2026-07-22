@@ -95,12 +95,12 @@ class Neo4jSearchAgent:
                     """
                     UNWIND $seed_ids AS seed_id
                     MATCH (seed:Section {section_id: seed_id})
-                    MATCH (seed)-[r:REFERENCES|ENFORCED_BY|IMPOSES*1.."""
-                    + str(min(max_hops, 5))
-                    + """]->(related)
+                    MATCH (seed)-[r:REFERENCES|ENFORCED_BY|IMPOSES*1..2]->(related)
                     WHERE related:Section AND related.section_id <> seed_id
                     WITH DISTINCT related, seed,
                          min(size(r)) AS hop_distance
+                    ORDER BY hop_distance ASC
+                    LIMIT $max_results
                     RETURN
                         related.section_id AS section_id,
                         related.act_id AS act_id,
@@ -110,7 +110,6 @@ class Neo4jSearchAgent:
                         related.text_length AS text_length,
                         hop_distance,
                         seed.section_id AS seed_id
-                    ORDER BY hop_distance ASC
                     LIMIT $max_results
                     """,
                     seed_ids=seed_section_ids,
@@ -258,16 +257,20 @@ class Neo4jSearchAgent:
 
         try:
             with self._driver.session() as session:
-                cypher = """
-                    MATCH (s:Section)
-                    WHERE (toLower(s.title) CONTAINS toLower($query)
-                           OR s.number CONTAINS $query)
-                """
-                params = {"query": query, "top_k": top_k}
-
                 if act_id_filter:
-                    cypher += " AND s.act_id = $act_id"
-                    params["act_id"] = act_id_filter
+                    cypher = """
+                        MATCH (s:Section {act_id: $act_id})
+                        WHERE (toLower(s.title) CONTAINS toLower($query)
+                               OR s.number CONTAINS $query)
+                    """
+                    params = {"query": query, "top_k": top_k, "act_id": act_id_filter}
+                else:
+                    cypher = """
+                        MATCH (s:Section)
+                        WHERE (toLower(s.title) CONTAINS toLower($query)
+                               OR s.number CONTAINS $query)
+                    """
+                    params = {"query": query, "top_k": top_k}
 
                 cypher += """
                     RETURN

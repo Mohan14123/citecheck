@@ -169,10 +169,11 @@ def health_check(db: Session = Depends(get_db)):
 
 
 # --- Routers ---
-from backend.app.routers import search, qa  # noqa: E402
+from backend.app.routers import search, qa, analyze  # noqa: E402
 
 app.include_router(search.router, prefix="/v1", tags=["Search"])
 app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
+app.include_router(analyze.router, prefix="/v1", tags=["Analyze"])
 
 from backend.app.routers import amendments, compliance, admin
 app.include_router(amendments.router, prefix="/v1/amendments", tags=["Amendments"])

@@ -5,6 +5,7 @@ import ChatLayout from '../components/ChatLayout';
 import MessageList from '../components/MessageList';
 import ChatInput from '../components/ChatInput';
 import { Message } from '../types';
+import Link from 'next/link';
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -53,9 +54,16 @@ export default function Home() {
   };
 
   return (
-    <ChatLayout>
-      <MessageList messages={messages} isLoading={isLoading} />
-      <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
-    </ChatLayout>
+    <div style={{ position: 'relative' }}>
+      <div style={{ position: 'absolute', top: '10px', right: '10px', zIndex: 10 }}>
+        <Link href="/analyze" style={{ color: '#a8c7fa', textDecoration: 'none', background: '#1a1d24', padding: '8px 12px', borderRadius: '6px', border: '1px solid #30363d' }}>
+          Document Analyzer &rarr;
+        </Link>
+      </div>
+      <ChatLayout>
+        <MessageList messages={messages} isLoading={isLoading} />
+        <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
+      </ChatLayout>
+    </div>
   );
 }

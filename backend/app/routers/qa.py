@@ -13,7 +13,9 @@ import time
 from fastapi import APIRouter, HTTPException
 
 from backend.app.models.schemas import QARequest, QACitation, QAResponse
-from backend.app.graph.workflow import invoke_qa_pipeline
+from backend.app.graph.workflow import ainvoke_qa_pipeline
+from backend.app.config import get_pipeline_config
+from backend.app.cache import get_cached_response, set_cached_response
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +23,7 @@ router = APIRouter()
 
 
 @router.post("/qa", response_model=QAResponse, tags=["Q&A"])
-def qa_endpoint(request: QARequest):
+async def qa_endpoint(request: QARequest):
     """
     Answer a legal question using the LangGraph RAG pipeline.
 
@@ -44,11 +46,21 @@ def qa_endpoint(request: QARequest):
 
     logger.info(f"QA request: '{request.query[:100]}...' (filters={request.filters})")
 
+    config = get_pipeline_config()
+    enable_cache = config.get("caching", {}).get("enable_retrieval_cache", False)
+
+    if enable_cache:
+        cached = get_cached_response(request.query, request.filters)
+        if cached:
+            logger.info(f"Cache hit for query: '{request.query[:50]}...'")
+            cached.processing_metadata["cache_hit"] = True
+            return cached
+
     start = time.time()
 
     try:
         # Invoke the LangGraph pipeline
-        result = invoke_qa_pipeline(
+        result = await ainvoke_qa_pipeline(
             query=request.query,
             filters=request.filters,
         )
@@ -89,6 +101,9 @@ def qa_endpoint(request: QARequest):
             f"confidence={response.confidence_score}, "
             f"{elapsed}ms"
         )
+
+        if enable_cache:
+            set_cached_response(request.query, response, request.filters)
 
         return response
 

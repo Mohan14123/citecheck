@@ -34,7 +34,7 @@ class Settings(BaseSettings):
 
     # --- Local LLM (Ollama) ---
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    MAIN_MODEL: str = "qwen3:30b-a3b-q4_k_m"
+    MAIN_MODEL: str = "qwen2.5:3b"
 
     # --- Embedding & Reranking Models (CPU) ---
     EMBEDDING_MODEL: str = "BAAI/bge-m3"

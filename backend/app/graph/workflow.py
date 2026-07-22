@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 # ── Optional Query Rewriting Node ────────────────────────────
 
 
-def query_rewrite_node(state: PipelineState) -> dict:
+async def query_rewrite_node(state: PipelineState) -> dict:
     """
     Optional LangGraph node: Rewrite query for better retrieval (CHG-006).
 
@@ -61,7 +61,7 @@ def query_rewrite_node(state: PipelineState) -> dict:
         from backend.app.agents.reasoning import get_reasoner
 
         reasoner = get_reasoner()
-        rewritten = reasoner.rewrite_query(query, intent)
+        rewritten = await reasoner.rewrite_query(query, intent)
         return {"rewritten_query": rewritten}
     except Exception as e:
         logger.error(f"Query rewriting failed: {e}, using original")
@@ -141,7 +141,7 @@ def get_qa_graph() -> Any:
     return _compiled_graph
 
 
-def invoke_qa_pipeline(
+async def ainvoke_qa_pipeline(
     query: str,
     filters: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
@@ -178,7 +178,7 @@ def invoke_qa_pipeline(
 
     try:
         # Run the graph
-        final_state = graph.invoke(initial_state)
+        final_state = await graph.ainvoke(initial_state)
 
         elapsed = round((time.time() - start) * 1000, 1)
 

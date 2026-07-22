@@ -8,9 +8,9 @@ to skip disabled retrieval sources.
 CHG-005: Asynchronous Parallel Retrieval
 """
 
+import asyncio
 import logging
 import time
-from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -86,7 +86,7 @@ def _run_neo4j(seed_ids: list[str], max_hops: int, max_results: int) -> list[dic
         return []
 
 
-def retrieval_node(state: PipelineState) -> dict:
+async def retrieval_node(state: PipelineState) -> dict:
     """
     LangGraph node: Parallel hybrid retrieval across all three sources.
 
@@ -149,19 +149,18 @@ def retrieval_node(state: PipelineState) -> dict:
 
     # ── Phase 1: Qdrant + PostgreSQL (parallel or sequential) ──
     if parallel:
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = {}
+        tasks = []
+        task_names = []
 
-            if retrieval_cfg.get("enable_qdrant", True):
-                futures["qdrant"] = executor.submit(
-                    _run_qdrant,
-                    query,
-                    rrf_top_n,
-                    qdrant_filters or None,
-                )
+        if retrieval_cfg.get("enable_qdrant", True):
+            tasks.append(
+                asyncio.to_thread(_run_qdrant, query, rrf_top_n, qdrant_filters or None)
+            )
+            task_names.append("qdrant")
 
-            if retrieval_cfg.get("enable_postgres_fts", True):
-                futures["postgres"] = executor.submit(
+        if retrieval_cfg.get("enable_postgres_fts", True):
+            tasks.append(
+                asyncio.to_thread(
                     _run_postgres,
                     query,
                     rrf_top_n,
@@ -169,16 +168,18 @@ def retrieval_node(state: PipelineState) -> dict:
                     year_filter,
                     chapter_filter,
                 )
+            )
+            task_names.append("postgres")
 
-            for key, future in futures.items():
-                try:
-                    result = future.result(timeout=30)
-                    if key == "qdrant":
-                        qdrant_results = result
-                    elif key == "postgres":
-                        pg_results = result
-                except Exception as e:
-                    logger.error(f"  {key} future failed: {e}")
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        for name, result in zip(task_names, results):
+            if isinstance(result, Exception):
+                logger.error(f"  {name} task failed: {result}")
+            elif name == "qdrant":
+                qdrant_results = result
+            elif name == "postgres":
+                pg_results = result
     else:
         if retrieval_cfg.get("enable_qdrant", True):
             qdrant_results = _run_qdrant(query, rrf_top_n, qdrant_filters or None)
@@ -205,8 +206,8 @@ def retrieval_node(state: PipelineState) -> dict:
                 seed_ids.add(sid)
 
         if seed_ids:
-            neo4j_results = _run_neo4j(
-                list(seed_ids), max_hops=3, max_results=rrf_top_n
+            neo4j_results = await asyncio.to_thread(
+                _run_neo4j, list(seed_ids), 2, rrf_top_n
             )
 
     elapsed = round((time.time() - start) * 1000, 1)

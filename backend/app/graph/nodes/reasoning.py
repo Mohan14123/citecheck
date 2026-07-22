@@ -18,7 +18,7 @@ from backend.app.graph.state import PipelineState
 logger = logging.getLogger(__name__)
 
 
-def reasoning_node(state: PipelineState) -> dict:
+async def reasoning_node(state: PipelineState) -> dict:
     """
     LangGraph node: LLM reasoning and answer generation.
 
@@ -70,7 +70,7 @@ def reasoning_node(state: PipelineState) -> dict:
 
     # Call the LLM
     reasoner = get_reasoner()
-    result = reasoner.generate(
+    result = await reasoner.generate(
         query=query,
         context_chunks=context_chunks,
         intent=intent,

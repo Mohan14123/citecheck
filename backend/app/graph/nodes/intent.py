@@ -151,7 +151,7 @@ def _heuristic_classify(query: str) -> str:
     return "qa"
 
 
-def intent_node(state: PipelineState) -> dict:
+async def intent_node(state: PipelineState) -> dict:
     """
     LangGraph node: Classify query intent.
 
@@ -180,7 +180,7 @@ def intent_node(state: PipelineState) -> dict:
             from backend.app.agents.reasoning import get_reasoner
 
             reasoner = get_reasoner()
-            intent = reasoner.classify_intent(query)
+            intent = await reasoner.classify_intent(query)
         except Exception as e:
             logger.error(
                 f"LLM intent classification failed: {e}, falling back to heuristic"

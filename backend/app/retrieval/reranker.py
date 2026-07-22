@@ -4,7 +4,7 @@ Cross-Encoder Reranker Agent for Legislative Intelligence Platform.
 Uses BGE-Reranker-v2-m3 to cross-encode (query, chunk_text) pairs
 and rerank the top-20 RRF results down to the top-6 most relevant.
 
-Runs entirely on CPU to reserve GPU VRAM for the LLM.
+Runs on GPU for maximum performance.
 
 Usage:
     from backend.app.retrieval.reranker import get_reranker_agent
@@ -30,13 +30,14 @@ def _get_reranker():
     """Load BGE-Reranker-v2-m3 on CPU (lazy singleton)."""
     global _reranker_model
     if _reranker_model is None:
-        logger.info("Loading BGE-Reranker-v2-m3 on CPU...")
+        logger.info("Loading BGE-Reranker-v2-m3 on GPU...")
         start = time.time()
         from FlagEmbedding import FlagReranker
 
         _reranker_model = FlagReranker(
             settings.RERANKER_MODEL,
-            use_fp16=False,  # CPU — no fp16
+            use_fp16=True,  # GPU — use fp16
+            device="cuda",
         )
         logger.info(f"BGE-Reranker loaded in {time.time() - start:.1f}s")
     return _reranker_model

@@ -35,3 +35,4 @@ pdfminer.six==20231228
 
 # ─── Utilities ───────────────────────────────────────
 requests>=2.31.0
+cachetools>=5.3.3

@@ -39,6 +39,7 @@ RULES:
 2. Cite specific section IDs for every factual claim using the chunk_id values provided.
 3. Quote relevant legal text when it directly answers the question.
 4. Be precise and structured in your response.
+5. Do NOT include chunk_ids like (sec_xxx) inside the answer text itself. ONLY put them in the citations array.
 
 OUTPUT FORMAT (strict JSON):
 {
@@ -54,6 +55,7 @@ RULES:
 1. Extract ONLY from the provided legal sections. Do NOT use prior knowledge.
 2. Cite specific section IDs for every obligation, penalty, or authority.
 3. Structure your response clearly with obligations, penalties, and deadlines.
+4. Do NOT include chunk_ids like (sec_xxx) inside the answer text itself. ONLY put them in the citations array.
 
 OUTPUT FORMAT (strict JSON):
 {
@@ -69,6 +71,7 @@ RULES:
 1. Analyze ONLY the provided legal sections. Do NOT use prior knowledge.
 2. Cite specific section IDs for every change described.
 3. Present changes chronologically if dates are available.
+4. Do NOT include chunk_ids like (sec_xxx) inside the answer text itself. ONLY put them in the citations array.
 
 OUTPUT FORMAT (strict JSON):
 {
@@ -103,6 +106,9 @@ def _build_context_block(context_chunks: list[dict]) -> str:
     """
     if not context_chunks:
         return "No legal sections were retrieved for this query."
+        
+    pipeline_cfg = get_pipeline_config()
+    optimize = pipeline_cfg.get("output", {}).get("enable_context_optimization", False)
 
     blocks = []
     for i, chunk in enumerate(context_chunks, 1):
@@ -113,6 +119,10 @@ def _build_context_block(context_chunks: list[dict]) -> str:
         section_title = chunk.get("section_title", "")
         chapter = chunk.get("chapter", "")
         text = chunk.get("text", "")
+        
+        # Context optimization (CHG-010)
+        if optimize and len(text) > 2500:
+            text = text[:2500] + "\n... [Text truncated for optimization]"
 
         header = f"[SECTION {i}]"
         header += f"\nchunk_id: {chunk_id}"
@@ -188,7 +198,7 @@ class OllamaReasoner:
             f"num_ctx={self.num_ctx}, temp={self.temperature}"
         )
 
-    def generate(
+    async def generate(
         self,
         query: str,
         context_chunks: list[dict],
@@ -234,13 +244,14 @@ class OllamaReasoner:
         try:
             start = time.time()
 
-            with httpx.Client(timeout=120.0) as client:
-                response = client.post(
+            async with httpx.AsyncClient(timeout=300.0) as client:
+                response = await client.post(
                     f"{self.base_url}/api/generate",
                     json={
                         "model": self.model,
                         "prompt": full_prompt,
                         "stream": False,
+                        "format": "json",
                         "options": {
                             "num_ctx": self.num_ctx,
                             "temperature": self.temperature,
@@ -323,7 +334,7 @@ class OllamaReasoner:
                 "error": "json_parse_failed",
             }
 
-    def classify_intent(self, query: str) -> str:
+    async def classify_intent(self, query: str) -> str:
         """
         Classify query intent using the LLM.
 
@@ -343,8 +354,8 @@ class OllamaReasoner:
 
         try:
             start = time.time()
-            with httpx.Client(timeout=30.0) as client:
-                response = client.post(
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
                     f"{self.base_url}/api/generate",
                     json={
                         "model": self.model,
@@ -381,7 +392,7 @@ class OllamaReasoner:
             logger.error(f"Intent classification failed: {e}, defaulting to 'qa'")
             return "qa"
 
-    def rewrite_query(self, query: str, intent: str) -> str:
+    async def rewrite_query(self, query: str, intent: str) -> str:
         """
         Rewrite a user query into an optimized retrieval query (CHG-006).
 
@@ -402,8 +413,8 @@ class OllamaReasoner:
         )
 
         try:
-            with httpx.Client(timeout=30.0) as client:
-                response = client.post(
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
                     f"{self.base_url}/api/generate",
                     json={
                         "model": self.model,

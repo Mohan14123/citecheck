@@ -5,7 +5,7 @@ Uses BGE-M3 (1024-dim dense vectors) for query embedding and Qdrant
 for cosine similarity search. Supports metadata filtering (CHG-004)
 on act_id, year, chapter, and jurisdiction.
 
-All embedding computation runs on CPU to reserve GPU VRAM for the LLM.
+All embedding computation runs on GPU for maximum performance.
 
 Usage:
     from backend.app.retrieval.qdrant_search import get_qdrant_agent
@@ -34,13 +34,14 @@ def _get_embedder():
     """Load BGE-M3 embedding model on CPU (lazy singleton)."""
     global _embedder
     if _embedder is None:
-        logger.info("Loading BGE-M3 embedding model on CPU for search...")
+        logger.info("Loading BGE-M3 embedding model on GPU...")
         start = time.time()
         from FlagEmbedding import BGEM3FlagModel
 
         _embedder = BGEM3FlagModel(
             settings.EMBEDDING_MODEL,
-            use_fp16=False,  # CPU — no fp16
+            use_fp16=True,  # GPU — use fp16
+            device="cuda",
         )
         logger.info(f"BGE-M3 loaded in {time.time() - start:.1f}s")
     return _embedder
