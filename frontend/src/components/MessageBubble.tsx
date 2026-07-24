@@ -50,15 +50,33 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
               alignItems: 'center',
               gap: '8px',
               padding: '12px',
-              backgroundColor: '#fee2e2',
+              backgroundColor: 'rgba(220, 38, 38, 0.1)',
               border: '1px solid #ef4444',
               borderRadius: '6px',
-              color: '#b91c1c',
+              color: '#ef4444',
               fontSize: '14px',
               marginBottom: '16px'
             }}>
               <AlertCircle size={16} />
-              <span>Warning: Citations could not be completely verified against the legal text.</span>
+              <span>Warning: Citations could not be completely verified against the retrieved legal text.</span>
+            </div>
+          )}
+
+          {/* Confidence Score Bar */}
+          {!isUser && message.confidence !== undefined && (
+            <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Confidence:</div>
+              <div style={{ flex: 1, height: '6px', backgroundColor: 'var(--bg-secondary)', borderRadius: '3px', overflow: 'hidden' }}>
+                <div style={{ 
+                  height: '100%', 
+                  width: `${message.confidence * 100}%`, 
+                  backgroundColor: message.confidence > 0.8 ? '#10a37f' : message.confidence > 0.5 ? '#f59e0b' : '#ef4444',
+                  transition: 'width 0.5s ease-out'
+                }} />
+              </div>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {(message.confidence * 100).toFixed(0)}%
+              </div>
             </div>
           )}
 

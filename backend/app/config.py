@@ -32,9 +32,12 @@ class Settings(BaseSettings):
     NEO4J_USER: str = "neo4j"
     NEO4J_PASSWORD: str = "legai_password"
 
-    # --- Local LLM (Ollama) ---
+    # --- Local LLM (Ollama — optional fallback) ---
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     MAIN_MODEL: str = "qwen2.5:3b"
+
+    # --- LLM Provider (BYOK Multi-Provider) ---
+    DEFAULT_LLM_PROVIDER: str = "groq"
 
     # --- Embedding & Reranking Models (CPU) ---
     EMBEDDING_MODEL: str = "BAAI/bge-m3"

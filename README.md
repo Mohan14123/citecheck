@@ -9,17 +9,17 @@ An enterprise-grade legislative intelligence and analysis platform designed to i
   * **Qdrant:** Vector search utilizing high-dimensional BGE-M3 embeddings.
   * **Neo4j:** Knowledge Graph enabling complex Cypher traversals between Acts, Sections, Authorities, and Penalties.
 * **Intelligent Ingestion Pipeline:** Dual-Parser architecture capable of parsing both PDFs and Markdown, featuring structure-aware hierarchical chunking.
-* **LangGraph Orchestration:** A multi-stage reasoning pipeline featuring query rewriting, response generation, and strict citation verification using local LLMs.
-* **Local First:** Designed to run entirely locally using open-weights models (e.g., Qwen3 via Ollama) to ensure complete data privacy for sensitive legal data.
-* **Modern Interface:** Next.js-based frontend offering an interactive chat UI, diff viewers, and citation cards for transparent legal reasoning.
+* **LangGraph Orchestration:** A multi-stage reasoning pipeline featuring query rewriting, response generation, and strict citation verification.
+* **BYOK Multi-Provider Architecture:** Built with a Bring-Your-Own-Key model, supporting multiple API providers (Groq, xAI Grok, OpenAI, Ollama). High computation tasks (LLM reasoning) can run in the cloud via API, while privacy-preserving embeddings and retrieval run locally on CPU.
+* **Modern Interface:** Next.js-based frontend offering an interactive chat UI, document analyzer, diff viewers, and citation cards for transparent legal reasoning.
 
 ## 🛠️ Technology Stack
 
 **Backend**
 * **Framework:** FastAPI, Pydantic
 * **RAG & Orchestration:** LangGraph, LangChain, Spacy
-* **Embeddings & Reranking:** FlagEmbedding (BGE-M3, BGE-Reranker)
-* **Local LLM:** Ollama (Qwen3:8b, Qwen3:1.7b, Qwen3:30b)
+* **Embeddings & Reranking:** FlagEmbedding (BGE-M3, BGE-Reranker on Local CPU)
+* **LLM Reasoning Providers:** Groq, xAI Grok, OpenAI, Ollama
 
 **Databases**
 * **Relational:** PostgreSQL + SQLAlchemy + Alembic
@@ -27,15 +27,16 @@ An enterprise-grade legislative intelligence and analysis platform designed to i
 * **Graph:** Neo4j
 
 **Frontend**
-* **Framework:** Next.js (React)
-* **Icons & Rendering:** Lucide React, React Markdown
+* **Framework:** Next.js (React) App Router
+* **Styling:** CSS Modules, Lucide React
+* **Rendering:** React Markdown
 
 ## 📂 Project Structure
 
 ```
 legAi/
 ├── backend/                  # FastAPI backend server
-│   ├── app/                  # API routers and LangGraph reasoning agents
+│   ├── app/                  # API routers, LangGraph workflow, Unified LLM client
 │   ├── ingestion/            # Dual-parser and Neo4j/Qdrant/Postgres ingestion pipeline
 │   ├── tests/                # Backend unit and integration tests
 │   └── requirements.txt      # Python dependencies
@@ -46,7 +47,7 @@ legAi/
 ├── docs/                     # Project documentation and plans
 ├── docker-compose.yml        # Services (PostgreSQL, Qdrant, Neo4j)
 ├── config.yaml               # Application configurations
-└── .env.example              # Example environment variables
+└── scripts/                  # Helper scripts (e.g., seed_demo.sh)
 ```
 
 ## ⚙️ Getting Started
@@ -55,21 +56,25 @@ legAi/
 * [Docker & Docker Compose](https://docs.docker.com/get-docker/)
 * [Python 3.10+](https://www.python.org/)
 * [Node.js 18+](https://nodejs.org/)
-* [Ollama](https://ollama.com/) (with `qwen3` models pulled)
 
-### 1. Start Infrastructure
+### Quick Start (Demo Mode)
+
+A single script sets up the databases, runs migrations, and ingests a sample Act (IT Act 2000).
+
+```bash
+chmod +x scripts/seed_demo.sh
+./scripts/seed_demo.sh
+```
+
+### Manual Setup
+
+#### 1. Start Infrastructure
 Start the database services (PostgreSQL, Qdrant, Neo4j) via Docker Compose:
 ```bash
 docker-compose up -d
 ```
 
-### 2. Environment Setup
-Create a copy of the example environment file and update variables if necessary:
-```bash
-cp .env.example .env
-```
-
-### 3. Backend Setup
+#### 2. Backend Setup
 Initialize a Python virtual environment and install dependencies:
 ```bash
 cd backend
@@ -78,13 +83,14 @@ source venv/bin/activate  # On Windows use: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 4. Data Ingestion
-Run the background ingestion script to parse the Acts and populate the databases:
+#### 3. Data Ingestion
+Run the ingestion pipeline to parse documents and populate the databases:
 ```bash
-./ingest_all.sh
+python backend/ingestion/run_ingestion.py --file data/raw/IT_Act_2000.pdf --act-id it_act_2000 --act-name "Information Technology Act, 2000" --year 2000
 ```
+Or use the frontend admin dashboard (`/admin`) once running.
 
-### 5. Run the Application
+#### 4. Run the Application
 **Backend:**
 ```bash
 cd backend
@@ -100,6 +106,7 @@ npm run dev
 ```
 
 Visit `http://localhost:3000` to access the Legislative Intelligence Platform.
+Configure your LLM provider by clicking the Settings (⚙) icon and entering your API key. We recommend using a free **Groq** API key (Llama 4 Scout 17B) for high-speed, cost-free analysis.
 
 ## 📄 License
 This project is licensed under the terms specified in the `LICENSE` file.

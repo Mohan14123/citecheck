@@ -34,7 +34,6 @@ We successfully completed the ingestion of all pending acts and implemented the 
 7. **`backend/app/routers/search.py` (New)**
    - Created the `POST /v1/search` endpoint.
    - Orchestrates the three retrieval agents and the RRF merge, returning a unified `SearchResponse`.
-
 8. **`backend/app/main.py` (Modified)**
    - Uncommented and wired up the search router to make the endpoint accessible.
 
@@ -62,3 +61,15 @@ We successfully completed the ingestion of all pending acts and implemented the 
 - **Date**: 2026-07-06
 - **Status**: Completed
 - **Details**: Implemented LangGraph StateGraph connecting retrieval, fusion, reranking, generation, citation verification, and output formatting. Fixed v0.4 graph collision bugs. Built a comprehensive test suite (120 passing tests) masking external dependencies. Added CI/CD pipeline via GitHub Actions.
+
+## Phase 3 (New) - Analyzer Pipeline
+- **Date**: 2026-07-24
+- **Status**: Completed
+- **Details**: Built a 6-node LangGraph for `analyzer_workflow.py` (`extract` → `hybrid_retrieve` → `rerank` → `reason_violations` → `verify_citations` → `format_report`). Created the `UnifiedLLMClient` with BYOK architecture. Updated schemas.
+
+## Phase 4 (New) - File Upload & Caching
+- **Date**: 2026-07-24
+- **Status**: Completed
+- **Details**: Added `POST /v1/analyze/upload` for PDF, DOCX, and TXT processing. Enabled semantic caching using BGE-M3 embeddings. Added cache endpoints to `admin.py`.
+
+- **Phase 6:** Cleaned up unused files, updated pipeline BYOK bindings, and wrote demo scripts.

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import styles from './page.module.css';
 import Link from 'next/link';
+import { useToast } from '../../components/ToastProvider';
 
 interface Violation {
   act_id: string;
@@ -23,10 +24,12 @@ export default function DocumentAnalyzer() {
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { addToast } = useToast();
 
   const handleAnalyze = async () => {
     if (!text && !file) {
       setError("Please paste a document or upload a file.");
+      addToast("Please paste a document or upload a file.", "error");
       return;
     }
     
@@ -35,23 +38,45 @@ export default function DocumentAnalyzer() {
     setResult(null);
 
     try {
-      // Stub for file upload logic would go here
-      const payload = { document_text: text, file: file ? file.name : null };
-
-      const res = await fetch('http://localhost:8000/v1/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const provider = localStorage.getItem('llm_provider') || 'groq';
+      const key = localStorage.getItem('llm_api_key') || '';
+      
+      let res;
+      if (file) {
+        const formData = new FormData();
+        formData.append("file", file);
+        
+        res = await fetch(`${baseUrl}/v1/analyze/upload`, {
+          method: 'POST',
+          headers: {
+            'X-LLM-Provider': provider,
+            'X-LLM-Key': key
+          },
+          body: formData
+        });
+      } else {
+        res = await fetch(`${baseUrl}/v1/analyze`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'X-LLM-Provider': provider,
+            'X-LLM-Key': key
+          },
+          body: JSON.stringify({ document_text: text })
+        });
+      }
 
       if (!res.ok) {
-        throw new Error(`API error: ${res.status}`);
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `API error: ${res.status}`);
       }
 
       const data = await res.json();
       setResult(data);
     } catch (err: any) {
       setError(err.message || "Failed to analyze document.");
+      addToast("Analysis failed. Please try again.", "error");
     } finally {
       setIsLoading(false);
     }

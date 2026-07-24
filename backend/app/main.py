@@ -170,6 +170,8 @@ def health_check(db: Session = Depends(get_db)):
 
 # --- Routers ---
 from backend.app.routers import search, qa, analyze  # noqa: E402
+from pydantic import BaseModel
+from backend.app.llm.llm_client import UnifiedLLMClient, get_llm_client
 
 app.include_router(search.router, prefix="/v1", tags=["Search"])
 app.include_router(qa.router, prefix="/v1", tags=["Q&A"])
@@ -181,12 +183,45 @@ app.include_router(compliance.router, prefix="/v1/compliance", tags=["Compliance
 app.include_router(admin.router, prefix="/v1/admin", tags=["Admin"])
 
 
+class TestLLMRequest(BaseModel):
+    provider: str
+    api_key: str
+    model: str | None = None
+
+@app.post("/v1/test-llm", tags=["System"])
+async def test_llm_connection(request: TestLLMRequest):
+    """
+    Test the LLM connection with the provided API key and provider.
+    """
+    try:
+        client = get_llm_client()
+        messages = [{"role": "user", "content": "Reply with only the word 'OK'."}]
+        
+        response = await client.chat_completion(
+            messages=messages,
+            provider=request.provider,
+            api_key=request.api_key,
+            model=request.model,
+            temperature=0.0,
+            max_tokens=10
+        )
+        
+        if "OK" in response.get("content", "").upper() or response.get("content"):
+            return {"status": "success", "message": "Connection successful"}
+        else:
+            return {"status": "error", "message": "Empty response from provider"}
+            
+    except Exception as e:
+        logger.error(f"Test LLM connection failed: {e}")
+        from fastapi import HTTPException
+        raise HTTPException(status_code=400, detail=str(e))
+
 @app.get("/", tags=["System"])
 def root():
     """API root — service info."""
     return {
         "name": "Legislative Intelligence Platform",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "architecture": "Enterprise RAG (Qdrant + Neo4j + LangGraph)",
         "docs": "/docs",
         "health": "/health",

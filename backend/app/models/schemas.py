@@ -264,22 +264,100 @@ class QAResponse(BaseModel):
 
 
 class AnalyzeRequest(BaseModel):
-    """Request schema for Document Analyzer."""
-    document_text: Optional[str] = Field(None, description="Raw text of the document")
-    file: Optional[str] = Field(None, description="Stub for future file uploads (e.g. PDF)")
+    """Request schema for Document Analyzer (text-only endpoint)."""
+
+    document_text: Optional[str] = Field(
+        None, description="Raw text of the legal document to analyze"
+    )
 
 
 class Violation(BaseModel):
     """A specific legal violation found in the document."""
-    act_id: str = Field(..., description="ID of the violated act")
-    section: str = Field(..., description="Specific section violated")
-    reason: str = Field(..., description="Explanation of why it is violated")
-    penalty: str = Field(..., description="Penalty for the violation")
+
+    act_id: str = Field(..., description="ID of the violated act (e.g. companies_act_2013)")
+    section: str = Field(..., description="Section number violated (e.g. 185)")
+    section_title: str = Field(
+        "", description="Title of the violated section (e.g. Loan to Directors)"
+    )
+    reason: str = Field(
+        ...,
+        description="Detailed explanation of how the document facts violate this section",
+    )
+    penalty: str = Field(
+        ...,
+        description="Penalty prescribed in the section (e.g. imprisonment, fine amounts)",
+    )
+    authority: str = Field(
+        "Not specified",
+        description="Responsible authority or tribunal (e.g. ROC, NCLT, Cyber Appellate Tribunal)",
+    )
+    severity: str = Field(
+        "major",
+        description="Severity classification: criminal | major | minor",
+    )
+    section_text_excerpt: str = Field(
+        "",
+        description="Verbatim excerpt from the retrieved section text that establishes the violation",
+    )
+
+
+class AnalyzerCitation(BaseModel):
+    """A citation from the analyzer pipeline, linking violations to retrieved sections."""
+
+    chunk_id: str = Field(..., description="ID of the cited chunk from context")
+    section_id: str = Field("", description="Parent section ID")
+    act_id: str = Field("", description="Parent act ID")
+    section_number: Optional[str] = Field(None, description="Section number")
+    section_title: Optional[str] = Field(None, description="Section title")
+    relevance_score: Optional[float] = Field(
+        None, description="Reranker or retrieval score"
+    )
 
 
 class AnalyzeResponse(BaseModel):
-    """Response schema for Document Analyzer."""
-    summary: str = Field(..., description="Simplified chunks of sentences summarizing the document")
-    cause: str = Field(..., description="Primary cause or legal issue of the document")
-    violations: list[Violation] = Field(default_factory=list, description="List of identified violations")
-    processing_metadata: dict = Field(default_factory=dict, description="Metadata about the processing")
+    """
+    Response schema for the Document Analyzer.
+
+    Contains the full analysis output from the 6-node LangGraph pipeline:
+    extract → hybrid_retrieve → rerank → reason_violations → verify → format.
+    """
+
+    summary: str = Field(
+        ..., description="Plain-English summary of the uploaded document"
+    )
+    cause: str = Field(
+        ..., description="Primary legal cause or issue identified in the document"
+    )
+    parties: list[str] = Field(
+        default_factory=list,
+        description="Parties involved (petitioner, respondent, authority, etc.)",
+    )
+    violations: list[Violation] = Field(
+        default_factory=list, description="List of identified legal violations"
+    )
+    recommended_actions: list[str] = Field(
+        default_factory=list,
+        description="Recommended legal actions based on violations found",
+    )
+    overall_assessment: str = Field(
+        "",
+        description="Overall assessment summarizing the number and nature of violations",
+    )
+    citations: list[AnalyzerCitation] = Field(
+        default_factory=list,
+        description="Retrieved legal sections used as evidence for the analysis",
+    )
+    verified: bool = Field(
+        False,
+        description="True if all cited sections passed deterministic verification",
+    )
+    confidence_score: float = Field(
+        0.0,
+        ge=0,
+        le=1,
+        description="Multi-signal confidence score (0.0-1.0)",
+    )
+    processing_metadata: dict = Field(
+        default_factory=dict,
+        description="Timing, model, retrieval counts, and pipeline metadata",
+    )

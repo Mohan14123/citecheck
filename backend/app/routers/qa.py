@@ -10,7 +10,8 @@ This is the primary endpoint for the chat interface.
 import logging
 import time
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
+from typing import Optional
 
 from backend.app.models.schemas import QARequest, QACitation, QAResponse
 from backend.app.graph.workflow import ainvoke_qa_pipeline
@@ -23,7 +24,11 @@ router = APIRouter()
 
 
 @router.post("/qa", response_model=QAResponse, tags=["Q&A"])
-async def qa_endpoint(request: QARequest):
+async def qa_endpoint(
+    request: QARequest,
+    x_llm_provider: Optional[str] = Header(None, alias="X-LLM-Provider"),
+    x_llm_key: Optional[str] = Header(None, alias="X-LLM-Key")
+):
     """
     Answer a legal question using the LangGraph RAG pipeline.
 
@@ -58,11 +63,23 @@ async def qa_endpoint(request: QARequest):
 
     start = time.time()
 
+    provider = x_llm_provider or "groq"
+    api_key = x_llm_key or ""
+
+    if provider != "ollama" and not api_key:
+        raise HTTPException(
+            status_code=401,
+            detail=f"API key required for provider '{provider}'. "
+            "Set the X-LLM-Key header with your API key.",
+        )
+
     try:
         # Invoke the LangGraph pipeline
         result = await ainvoke_qa_pipeline(
             query=request.query,
             filters=request.filters,
+            provider=provider,
+            api_key=api_key
         )
 
         # Convert raw citation dicts to QACitation models

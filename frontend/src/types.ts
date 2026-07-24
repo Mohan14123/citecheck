@@ -6,6 +6,7 @@ export type Citation = {
   section_title?: string;
   quote?: string;
   relevance_score?: number;
+  verified?: boolean;
 };
 
 export type Message = {
@@ -13,4 +14,5 @@ export type Message = {
   content: string;
   citations?: Citation[];
   verified?: boolean;
+  confidence?: number;
 };

@@ -27,12 +27,15 @@ query:
   enable_query_rewriting: true         # LLM-based query optimization (CHG-006)
   enable_metadata_filtering: true      # Pre-retrieval metadata filter (CHG-004)
 
-# ─── Generation ───────────────────────────────────────────────
+# ─── Generation (BYOK Multi-Provider) ─────────────────────────
 generation:
-  llm_model: "qwen2.5:3b"
+  default_provider: "groq"     # groq | grok | openai | ollama (BYOK)
+  default_model: ""            # Empty = use provider default
+  llm_model: "qwen2.5:3b"     # Legacy: used only when provider=ollama
   num_ctx: 8192
   thinking: false
   temperature: 0.3
+  max_tokens: 4096
   enable_prompt_routing: true  # Different prompts per intent (CHG-015)
 
 # ─── Citation Verification ────────────────────────────────────
@@ -49,8 +52,8 @@ output:
 # ─── Caching ─────────────────────────────────────────────────
 caching:
   enable_embedding_cache: false        # Cache query embeddings
-  enable_retrieval_cache: false        # Cache retrieval results (CHG-007)
-  enable_response_cache: false         # Cache full LLM responses
+  enable_retrieval_cache: true         # Cache retrieval results (CHG-007)
+  enable_response_cache: true          # Cache full LLM responses
 
 # ─── Ingestion ────────────────────────────────────────────────
 ingestion:

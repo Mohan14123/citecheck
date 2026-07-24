@@ -8,24 +8,28 @@ interface CitationBadgeProps {
 
 export default function CitationBadge({ index, citation }: CitationBadgeProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const isVerified = citation.verified !== false;
+  const badgeColor = isVerified ? '#10a37f' : '#dc2626';
+  const badgeBg = isVerified ? 'rgba(16, 163, 127, 0.1)' : 'rgba(220, 38, 38, 0.1)';
 
   return (
     <div style={{ position: 'relative' }}>
       <button 
         onClick={() => setIsOpen(!isOpen)}
         style={{
-          background: 'none',
-          border: '1px solid var(--border-color)',
+          background: badgeBg,
+          border: `1px solid ${badgeColor}`,
           borderRadius: '12px',
           padding: '2px 8px',
           fontSize: '11px',
           cursor: 'pointer',
-          color: 'var(--accent-color)',
+          color: badgeColor,
           fontWeight: 500,
           display: 'inline-flex',
           alignItems: 'center',
           gap: '4px'
         }}
+        title={isVerified ? "Verified Citation" : "Unverified Citation"}
       >
         <span>[{index}]</span>
         {citation.section_number && <span>Sec {citation.section_number}</span>}
@@ -46,8 +50,15 @@ export default function CitationBadge({ index, citation }: CitationBadgeProps) {
           boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
           zIndex: 10
         }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-            {citation.act_id}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 600 }}>
+              {citation.act_id}
+            </div>
+            {citation.relevance_score !== undefined && (
+              <div style={{ fontSize: '10px', color: 'var(--text-secondary)', background: 'var(--bg-secondary)', padding: '2px 4px', borderRadius: '4px' }}>
+                Score: {(citation.relevance_score * 100).toFixed(0)}%
+              </div>
+            )}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px' }}>
             {citation.section_title}

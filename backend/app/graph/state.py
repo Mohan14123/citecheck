@@ -34,6 +34,8 @@ class PipelineState(TypedDict, total=False):
     # ── Input ────────────────────────────────────────────────────
     query: str  # Original user query
     filters: dict[str, Any]  # Metadata filters (act_id, year, chapter, etc.)
+    llm_provider: str
+    llm_api_key: str
 
     # ── Intent Classification ────────────────────────────────────
     intent: str  # "qa" | "compliance" | "amendment" | "search"

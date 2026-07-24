@@ -33,6 +33,10 @@ FlagEmbedding>=1.2.10
 spacy>=3.7
 pdfminer.six==20231228
 
+# ─── Document Parsing ────────────────────────────────
+python-docx>=1.1.0
+python-multipart>=0.0.9
+
 # ─── Utilities ───────────────────────────────────────
 requests>=2.31.0
 cachetools>=5.3.3

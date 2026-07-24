@@ -144,6 +144,8 @@ def get_qa_graph() -> Any:
 async def ainvoke_qa_pipeline(
     query: str,
     filters: Optional[dict[str, Any]] = None,
+    provider: str = "groq",
+    api_key: str = "",
 ) -> dict[str, Any]:
     """
     Invoke the full Q&A pipeline with a user query.
@@ -154,6 +156,8 @@ async def ainvoke_qa_pipeline(
     Args:
         query: Natural language legal question.
         filters: Optional metadata filters (act_id, year, chapter, etc.).
+        provider: LLM provider (groq, openai, etc).
+        api_key: User's API key.
 
     Returns:
         Dict containing: query, intent, answer, citations, verified,
@@ -167,6 +171,8 @@ async def ainvoke_qa_pipeline(
     initial_state: PipelineState = {
         "query": query,
         "filters": filters or {},
+        "llm_provider": provider,
+        "llm_api_key": api_key,
         "retry_count": 0,
         "verified": False,
         "processing_metadata": {
