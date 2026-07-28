@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 PROVIDER_CONFIG: dict[str, dict[str, Any]] = {
     "groq": {
         "base_url": "https://api.groq.com/openai/v1",
-        "default_model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "default_model": "llama-3.1-8b-instant",
         "max_tokens": 4096,
         "supports_json_mode": True,
     },

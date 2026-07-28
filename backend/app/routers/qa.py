@@ -63,7 +63,7 @@ async def qa_endpoint(
 
     start = time.time()
 
-    provider = x_llm_provider or "groq"
+    provider = x_llm_provider or "ollama"
     api_key = x_llm_key or ""
 
     if provider != "ollama" and not api_key:

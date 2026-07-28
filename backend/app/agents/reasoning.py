@@ -23,6 +23,7 @@ from typing import Any, Optional
 import httpx
 
 from backend.app.config import get_settings, get_pipeline_config
+from backend.app.llm.llm_client import get_llm_client
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -174,11 +175,11 @@ def _extract_json(text: str) -> Optional[dict]:
     return None
 
 
-class OllamaReasoner:
+class Reasoner:
     """
-    Synchronous Ollama client for Qwen3-30B-A3B reasoning.
+    Synchronous Unified reasoner for Qwen3/Llama4 reasoning.
 
-    Calls the Ollama HTTP API to generate structured JSON answers
+    Calls the Unified LLM API to generate structured JSON answers
     with citations from retrieved legal context.
     """
 
@@ -191,12 +192,11 @@ class OllamaReasoner:
         self.num_ctx = gen_cfg.get("num_ctx", 8192)
         self.temperature = gen_cfg.get("temperature", 0.3)
         self.thinking = gen_cfg.get("thinking", False)
-        self.base_url = settings.OLLAMA_BASE_URL
-
-        logger.info(
-            f"OllamaReasoner initialized: model={self.model}, "
-            f"num_ctx={self.num_ctx}, temp={self.temperature}"
-        )
+        
+        # Hardcode Ollama base URL for classify_intent and rewrite_query
+        self.base_url = "http://localhost:11434"
+        
+        logger.info(f"Reasoner initialized: fallback_model={self.model}")
 
     async def generate(
         self,
@@ -204,19 +204,11 @@ class OllamaReasoner:
         context_chunks: list[dict],
         intent: str = "qa",
         retry_context: Optional[dict] = None,
+        provider: Optional[str] = None,
+        api_key: Optional[str] = None,
     ) -> dict[str, Any]:
         """
         Generate a structured answer from the LLM.
-
-        Args:
-            query: The user's original question.
-            context_chunks: List of retrieved chunk dicts (each with chunk_id, text, etc.).
-            intent: Query intent for prompt routing ("qa", "compliance", "amendment").
-            retry_context: If retrying, contains {"invalid_ids": [...]} for the retry prompt.
-
-        Returns:
-            Dict with keys: answer (str), citations (list[dict]), raw_response (str),
-            model (str), generation_time_ms (float).
         """
         # Build system prompt based on intent (CHG-015)
         system_prompt = PROMPT_MAP.get(intent, QA_SYSTEM_PROMPT)
@@ -231,67 +223,24 @@ class OllamaReasoner:
         # Build context block
         context_block = _build_context_block(context_chunks)
 
-        # Build the full prompt
-        full_prompt = (
-            f"{system_prompt}\n\n"
-            f"=== LEGAL CONTEXT ===\n{context_block}\n"
-            f"=== END CONTEXT ===\n\n"
-            f"QUESTION: {query}\n\n"
-            f"Respond with valid JSON only."
+        # Build messages
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": f"=== LEGAL CONTEXT ===\n{context_block}\n=== END CONTEXT ===\n\nQUESTION: {query}\n\nRespond with valid JSON only."}
+        ]
+
+        client = get_llm_client()
+        result = await client.chat_completion(
+            messages=messages,
+            provider=provider,
+            api_key=api_key,
+            json_mode=True,
+            temperature=self.temperature
         )
 
-        # Call Ollama
-        try:
-            start = time.time()
-
-            async with httpx.AsyncClient(timeout=300.0) as client:
-                response = await client.post(
-                    f"{self.base_url}/api/generate",
-                    json={
-                        "model": self.model,
-                        "prompt": full_prompt,
-                        "stream": False,
-                        "format": "json",
-                        "options": {
-                            "num_ctx": self.num_ctx,
-                            "temperature": self.temperature,
-                        },
-                    },
-                )
-                response.raise_for_status()
-
-            elapsed_ms = round((time.time() - start) * 1000, 1)
-            result = response.json()
-            raw_text = result.get("response", "")
-
-            logger.info(
-                f"Ollama generation: {len(raw_text)} chars in {elapsed_ms}ms "
-                f"(model={self.model})"
-            )
-
-        except httpx.TimeoutException:
-            logger.error("Ollama request timed out (120s)")
-            return {
-                "answer": "The LLM request timed out. Please try again.",
-                "citations": [],
-                "raw_response": "",
-                "model": self.model,
-                "generation_time_ms": 0,
-                "error": "timeout",
-            }
-        except Exception as e:
-            logger.error(f"Ollama request failed: {e}")
-            return {
-                "answer": f"LLM generation failed: {str(e)}",
-                "citations": [],
-                "raw_response": "",
-                "model": self.model,
-                "generation_time_ms": 0,
-                "error": str(e),
-            }
-
-        # Parse JSON from response
-        parsed = _extract_json(raw_text)
+        parsed = result.get("parsed")
+        raw_text = result.get("content", "")
+        elapsed_ms = result.get("generation_time_ms", 0)
 
         if parsed:
             answer = parsed.get("answer", "")
@@ -319,19 +268,19 @@ class OllamaReasoner:
                 "answer": answer,
                 "citations": normalized_citations,
                 "raw_response": raw_text,
-                "model": self.model,
+                "model": result.get("model", self.model),
                 "generation_time_ms": elapsed_ms,
             }
         else:
             # JSON parsing failed — return raw text as answer with no citations
             logger.warning("Failed to parse JSON from LLM response, using raw text")
             return {
-                "answer": raw_text.strip(),
+                "answer": raw_text.strip() if raw_text else "Error: LLM returned empty response or failed.",
                 "citations": [],
                 "raw_response": raw_text,
-                "model": self.model,
+                "model": result.get("model", self.model),
                 "generation_time_ms": elapsed_ms,
-                "error": "json_parse_failed",
+                "error": result.get("error", "json_parse_failed"),
             }
 
     async def classify_intent(self, query: str) -> str:
@@ -446,12 +395,12 @@ class OllamaReasoner:
 
 
 # Module-level singleton
-_reasoner: Optional[OllamaReasoner] = None
+_reasoner: Optional[Reasoner] = None
 
 
-def get_reasoner() -> OllamaReasoner:
-    """Get or create the singleton Ollama reasoner."""
+def get_reasoner() -> Reasoner:
+    """Get or create the singleton reasoner."""
     global _reasoner
     if _reasoner is None:
-        _reasoner = OllamaReasoner()
+        _reasoner = Reasoner()
     return _reasoner

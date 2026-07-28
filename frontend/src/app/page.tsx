@@ -14,6 +14,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [needsConfig, setNeedsConfig] = useState(false);
+  const [chatHistory, setChatHistory] = useState<{id: string, title: string, date: string}[]>([]);
   const { addToast } = useToast();
 
   useEffect(() => {
@@ -22,6 +23,16 @@ export default function Home() {
     const key = localStorage.getItem("llm_api_key");
     if (!provider || (provider !== 'ollama' && !key)) {
       setNeedsConfig(true);
+    }
+    
+    // Load history
+    const savedHistory = localStorage.getItem("legai_chat_history");
+    if (savedHistory) {
+      try {
+        setChatHistory(JSON.parse(savedHistory));
+      } catch (e) {
+        console.error("Failed to parse history");
+      }
     }
   }, []);
 
@@ -32,7 +43,11 @@ export default function Home() {
 
     try {
       const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      const provider = localStorage.getItem('llm_provider') || 'groq';
+      let provider = localStorage.getItem('llm_provider') || 'ollama';
+      if (provider === 'groq') {
+        provider = 'ollama';
+        localStorage.setItem('llm_provider', 'ollama');
+      }
       const key = localStorage.getItem('llm_api_key') || '';
       
       const res = await fetch(`${baseUrl}/v1/qa`, {
@@ -70,6 +85,16 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
+    
+    // Simple history save (creates a new entry if first message)
+    if (messages.length === 0 && content.trim()) {
+      const newHistory = [
+        { id: Date.now().toString(), title: content.trim().substring(0, 30) + '...', date: new Date().toISOString() },
+        ...chatHistory
+      ];
+      setChatHistory(newHistory);
+      localStorage.setItem("legai_chat_history", JSON.stringify(newHistory));
+    }
   };
 
   return (
@@ -80,19 +105,12 @@ export default function Home() {
             Setup required
           </span>
         )}
-        <button 
-          onClick={() => { setIsSettingsOpen(true); setNeedsConfig(false); }}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '20px' }}
-          title="Settings"
-        >
-          ⚙️
-        </button>
-        <Link href="/analyze" style={{ color: '#a8c7fa', textDecoration: 'none', background: '#1a1d24', padding: '8px 12px', borderRadius: '6px', border: '1px solid #30363d' }}>
-          Document Analyzer &rarr;
-        </Link>
       </div>
       
-      <ChatLayout>
+      <ChatLayout 
+        onOpenSettings={() => { setIsSettingsOpen(true); setNeedsConfig(false); }}
+        chatHistory={chatHistory}
+      >
         <MessageList messages={messages} isLoading={isLoading} />
         <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
       </ChatLayout>

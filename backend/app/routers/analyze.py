@@ -33,18 +33,19 @@ router = APIRouter()
 async def _extract_text_from_upload(file: UploadFile) -> str:
     """
     Extract plain text from an uploaded file based on its content type.
-
-    Supports:
-        - application/pdf → pdfminer.six
-        - application/vnd.openxmlformats-officedocument.wordprocessingml.document → python-docx
-        - text/* → direct decode as UTF-8
     """
     content = await file.read()
     filename = file.filename or ""
     content_type = file.content_type or ""
+    return _extract_text_from_bytes(content, filename, content_type)
 
+
+def _extract_text_from_bytes(content: bytes, filename: str, content_type: str) -> str:
+    """
+    Extract plain text from bytes recursively (supports ZIP archives).
+    """
     logger.info(
-        f"Extracting text from upload: {filename} "
+        f"Extracting text from: {filename} "
         f"({content_type}, {len(content)} bytes)"
     )
 
@@ -103,6 +104,43 @@ async def _extract_text_from_upload(file: UploadFile) -> str:
                 detail=f"Failed to parse DOCX: {str(e)}",
             )
 
+    # ── ZIP ──────────────────────────────────────────────────
+    if content_type in ["application/zip", "application/x-zip-compressed"] or filename.lower().endswith(".zip"):
+        try:
+            import zipfile
+            from io import BytesIO
+            
+            combined_text = []
+            with zipfile.ZipFile(BytesIO(content)) as z:
+                for file_info in z.infolist():
+                    if file_info.is_dir() or file_info.filename.startswith('__MACOSX'):
+                        continue
+                        
+                    ext = file_info.filename.lower().split('.')[-1]
+                    if ext == "pdf":
+                        ctype = "application/pdf"
+                    elif ext == "docx":
+                        ctype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    elif ext in ["txt", "md", "text"]:
+                        ctype = "text/plain"
+                    else:
+                        continue # Skip unsupported internal files
+                        
+                    with z.open(file_info) as f:
+                        file_bytes = f.read()
+                        try:
+                            extracted = _extract_text_from_bytes(file_bytes, file_info.filename, ctype)
+                            if extracted:
+                                combined_text.append(f"--- Document: {file_info.filename} ---\n{extracted}")
+                        except Exception as e:
+                            logger.warning(f"Failed to extract {file_info.filename} from zip: {e}")
+                            
+            if not combined_text:
+                raise ValueError("ZIP archive contains no readable text/PDF/DOCX documents.")
+            return "\n\n".join(combined_text)
+        except zipfile.BadZipFile:
+            raise HTTPException(status_code=400, detail="Invalid ZIP archive.")
+
     # ── Plain Text / Markdown ────────────────────────────────
     if (
         content_type.startswith("text/")
@@ -122,7 +160,7 @@ async def _extract_text_from_upload(file: UploadFile) -> str:
     raise HTTPException(
         status_code=400,
         detail=f"Unsupported file format: {content_type or filename}. "
-        "Accepted formats: PDF, DOCX, TXT, MD.",
+        "Accepted formats: PDF, DOCX, TXT, MD, ZIP.",
     )
 
 
@@ -194,7 +232,7 @@ async def analyze_endpoint(
     if not request.document_text:
         raise HTTPException(status_code=400, detail="document_text is required.")
 
-    provider = x_llm_provider or "groq"
+    provider = x_llm_provider or "ollama"
     api_key = x_llm_key or ""
 
     # Validate API key for cloud providers
@@ -239,7 +277,7 @@ async def analyze_upload_endpoint(
     Upload the file as multipart/form-data. BYOK: include your API key
     and provider in the X-LLM-Provider and X-LLM-Key headers.
     """
-    provider = x_llm_provider or "groq"
+    provider = x_llm_provider or "ollama"
     api_key = x_llm_key or ""
 
     # Validate API key for cloud providers

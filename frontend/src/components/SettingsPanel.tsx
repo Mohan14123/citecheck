@@ -10,7 +10,7 @@ interface SettingsPanelProps {
 }
 
 export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
-  const [provider, setProvider] = useState<LLMProvider>("groq");
+  const [provider, setProvider] = useState<LLMProvider>("ollama");
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState("");
   const [status, setStatus] = useState<"configured" | "missing" | "testing" | "error" | "success">("missing");
@@ -21,7 +21,14 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     const savedKey = localStorage.getItem("llm_api_key");
     const savedModel = localStorage.getItem("llm_model");
 
-    if (savedProvider) setProvider(savedProvider);
+    if (savedProvider) {
+      if (savedProvider === "groq") {
+        setProvider("ollama");
+        localStorage.setItem("llm_provider", "ollama");
+      } else {
+        setProvider(savedProvider);
+      }
+    }
     if (savedKey) {
       setApiKey(savedKey);
       setStatus("configured");

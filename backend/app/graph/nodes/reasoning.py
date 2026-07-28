@@ -75,6 +75,8 @@ async def reasoning_node(state: PipelineState) -> dict:
         context_chunks=context_chunks,
         intent=intent,
         retry_context=retry_context,
+        provider=state.get("llm_provider"),
+        api_key=state.get("llm_api_key"),
     )
 
     elapsed = round((time.time() - start) * 1000, 1)

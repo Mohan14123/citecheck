@@ -3,7 +3,7 @@ Intent Classification Node for LangGraph Pipeline.
 
 Classifies user queries into one of: qa, compliance, amendment, search.
 Supports two modes (toggled via config.yaml):
-  1. LLM-based classification (default) — calls Qwen3-30B for accurate routing.
+  1. LLM-based classification (default) — calls Model for accurate routing.
   2. Keyword heuristic fallback — instant, no LLM call.
 
 CHG-003: Intent Classification

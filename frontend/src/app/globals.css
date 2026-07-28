@@ -8,6 +8,8 @@
   --accent-color: #10a37f;
   --border-color: #e5e5e5;
   --font-family: "Inter", -apple-system, sans-serif;
+  --sidebar-bg: #f9f9f9;
+  --sidebar-hover: #ececf1;
 }
 
 [data-theme="dark"] {
@@ -16,6 +18,8 @@
   --text-primary: #ececf1;
   --text-secondary: #c5c5d2;
   --border-color: #565869;
+  --sidebar-bg: #202123;
+  --sidebar-hover: #2A2B32;
 }
 
 /* Base reset */

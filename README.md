@@ -93,9 +93,8 @@ Or use the frontend admin dashboard (`/admin`) once running.
 #### 4. Run the Application
 **Backend:**
 ```bash
-cd backend
 source venv/bin/activate
-uvicorn app.main:app --reload
+uvicorn backend.app.main:app --reload
 ```
 
 **Frontend:**

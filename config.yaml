@@ -29,7 +29,7 @@ query:
 
 # ─── Generation (BYOK Multi-Provider) ─────────────────────────
 generation:
-  default_provider: "groq"     # groq | grok | openai | ollama (BYOK)
+  default_provider: "ollama"     # groq | grok | openai | ollama (BYOK)
   default_model: ""            # Empty = use provider default
   llm_model: "qwen2.5:3b"     # Legacy: used only when provider=ollama
   num_ctx: 8192
