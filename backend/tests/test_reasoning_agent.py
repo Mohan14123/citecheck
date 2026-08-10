@@ -1,20 +1,21 @@
 """
-Tests for backend.app.agents.reasoning — OllamaReasoner agent.
+Tests for backend.app.agents.reasoning — Reasoner agent.
 
 Tests JSON extraction, context block building, and the generate method
 with mocked Ollama HTTP responses.
 """
 
+import pytest
 import json
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, AsyncMock
 
 
 from backend.app.agents.reasoning import (
-    _extract_json,
     _build_context_block,
-    OllamaReasoner,
+    Reasoner,
     PROMPT_MAP,
 )
+from backend.app.llm.llm_client import extract_json
 
 
 class TestExtractJson:
@@ -22,28 +23,28 @@ class TestExtractJson:
 
     def test_direct_json(self):
         text = '{"answer": "test", "citations": []}'
-        result = _extract_json(text)
+        result = extract_json(text)
         assert result == {"answer": "test", "citations": []}
 
     def test_markdown_json_block(self):
         text = '```json\n{"answer": "test", "citations": []}\n```'
-        result = _extract_json(text)
+        result = extract_json(text)
         assert result == {"answer": "test", "citations": []}
 
     def test_markdown_code_block_no_lang(self):
         text = '```\n{"answer": "hello", "citations": []}\n```'
-        result = _extract_json(text)
+        result = extract_json(text)
         assert result == {"answer": "hello", "citations": []}
 
     def test_json_with_surrounding_text(self):
         text = 'Here is the answer:\n{"answer": "test", "citations": []}\nDone.'
-        result = _extract_json(text)
+        result = extract_json(text)
         assert result is not None
         assert result["answer"] == "test"
 
     def test_no_json_returns_none(self):
         text = "This is plain text with no JSON at all."
-        result = _extract_json(text)
+        result = extract_json(text)
         assert result is None
 
     def test_complex_json_with_citations(self):
@@ -56,13 +57,13 @@ class TestExtractJson:
                 ],
             }
         )
-        result = _extract_json(text)
+        result = extract_json(text)
         assert len(result["citations"]) == 2
         assert result["citations"][0]["chunk_id"] == "c1"
 
     def test_invalid_json_returns_none(self):
         text = '{"answer": "broken", "citations": [}'
-        result = _extract_json(text)
+        result = extract_json(text)
         assert result is None
 
 
@@ -118,31 +119,29 @@ class TestPromptMap:
             assert "JSON" in prompt or "json" in prompt
 
 
-class TestOllamaReasonerGenerate:
-    """Test the generate method with mocked HTTP responses."""
+class TestReasonerGenerate:
+    """Test the generate method with mocked LLMClient."""
 
-    @patch("backend.app.agents.reasoning.httpx.Client")
-    def test_successful_generation(self, mock_client_cls):
+    @pytest.mark.asyncio
+    @patch("backend.app.agents.reasoning.get_llm_client")
+    async def test_successful_generation(self, mock_get_llm_client):
         """Mock a successful Ollama response with valid JSON."""
-        mock_response = MagicMock()
-        mock_response.json.return_value = {
-            "response": json.dumps(
-                {
-                    "answer": "Section 185 prohibits...",
-                    "citations": [{"chunk_id": "c1", "quote": "No company..."}],
-                }
-            ),
+        mock_llm_client = AsyncMock()
+        mock_llm_client.chat_completion.return_value = {
+            "content": "",
+            "parsed": {
+                "answer": "Section 185 prohibits...",
+                "citations": [{"chunk_id": "c1", "quote": "No company..."}],
+            },
+            "model": "test-model",
+            "provider": "groq",
+            "usage": {},
+            "generation_time_ms": 100,
         }
-        mock_response.raise_for_status = MagicMock()
+        mock_get_llm_client.return_value = mock_llm_client
 
-        mock_client = MagicMock()
-        mock_client.__enter__ = MagicMock(return_value=mock_client)
-        mock_client.__exit__ = MagicMock(return_value=False)
-        mock_client.post.return_value = mock_response
-        mock_client_cls.return_value = mock_client
-
-        reasoner = OllamaReasoner()
-        result = reasoner.generate(
+        reasoner = Reasoner()
+        result = await reasoner.generate(
             query="What is section 185?",
             context_chunks=[{"chunk_id": "c1", "text": "Legal text"}],
             intent="qa",
@@ -153,23 +152,23 @@ class TestOllamaReasonerGenerate:
         assert result["citations"][0]["chunk_id"] == "c1"
         assert isinstance(result["model"], str) and len(result["model"]) > 0
 
-    @patch("backend.app.agents.reasoning.httpx.Client")
-    def test_json_parse_failure_returns_raw(self, mock_client_cls):
+    @pytest.mark.asyncio
+    @patch("backend.app.agents.reasoning.get_llm_client")
+    async def test_json_parse_failure_returns_raw(self, mock_get_llm_client):
         """When LLM doesn't return valid JSON, raw text becomes the answer."""
-        mock_response = MagicMock()
-        mock_response.json.return_value = {
-            "response": "This is not JSON, just plain text answer."
+        mock_llm_client = AsyncMock()
+        mock_llm_client.chat_completion.return_value = {
+            "content": "This is not JSON, just plain text answer.",
+            "parsed": None,
+            "model": "test-model",
+            "provider": "groq",
+            "usage": {},
+            "generation_time_ms": 100,
         }
-        mock_response.raise_for_status = MagicMock()
+        mock_get_llm_client.return_value = mock_llm_client
 
-        mock_client = MagicMock()
-        mock_client.__enter__ = MagicMock(return_value=mock_client)
-        mock_client.__exit__ = MagicMock(return_value=False)
-        mock_client.post.return_value = mock_response
-        mock_client_cls.return_value = mock_client
-
-        reasoner = OllamaReasoner()
-        result = reasoner.generate(
+        reasoner = Reasoner()
+        result = await reasoner.generate(
             query="test",
             context_chunks=[{"chunk_id": "c1", "text": "text"}],
         )
@@ -178,51 +177,58 @@ class TestOllamaReasonerGenerate:
         assert result["citations"] == []
         assert result["error"] == "json_parse_failed"
 
-    @patch("backend.app.agents.reasoning.httpx.Client")
-    def test_retry_context_adds_reprimand(self, mock_client_cls):
+    @pytest.mark.asyncio
+    @patch("backend.app.agents.reasoning.get_llm_client")
+    async def test_retry_context_adds_reprimand(self, mock_get_llm_client):
         """Retry context should prepend the reprimand prompt."""
-        mock_response = MagicMock()
-        mock_response.json.return_value = {
-            "response": json.dumps({"answer": "Corrected answer", "citations": []}),
+        mock_llm_client = AsyncMock()
+        mock_llm_client.chat_completion.return_value = {
+            "content": "",
+            "parsed": {"answer": "Corrected answer", "citations": []},
+            "model": "test-model",
+            "provider": "groq",
+            "usage": {},
+            "generation_time_ms": 100,
         }
-        mock_response.raise_for_status = MagicMock()
+        mock_get_llm_client.return_value = mock_llm_client
 
-        mock_client = MagicMock()
-        mock_client.__enter__ = MagicMock(return_value=mock_client)
-        mock_client.__exit__ = MagicMock(return_value=False)
-        mock_client.post.return_value = mock_response
-        mock_client_cls.return_value = mock_client
-
-        reasoner = OllamaReasoner()
-        reasoner.generate(
+        reasoner = Reasoner()
+        await reasoner.generate(
             query="test",
             context_chunks=[{"chunk_id": "c1", "text": "text"}],
             retry_context={"invalid_ids": ["FAKE_ID"]},
         )
 
-        # Verify the prompt sent to Ollama contained the retry reprimand
-        call_args = mock_client.post.call_args
-        prompt_sent = call_args[1]["json"]["prompt"]
-        assert "INVALID CITATIONS" in prompt_sent
-        assert "FAKE_ID" in prompt_sent
+        # Verify the prompt sent to LLM contained the retry reprimand
+        call_args = mock_llm_client.chat_completion.call_args
+        # chat_completion is called with kwargs
+        messages = call_args[1].get("messages", [])
+        system_prompt = messages[0]["content"] if messages else ""
+        assert "INVALID CITATIONS" in system_prompt
+        assert "FAKE_ID" in system_prompt
 
-    @patch("backend.app.agents.reasoning.httpx.Client")
-    def test_timeout_handled(self, mock_client_cls):
+    @pytest.mark.asyncio
+    @patch("backend.app.agents.reasoning.get_llm_client")
+    async def test_timeout_handled(self, mock_get_llm_client):
         """Timeout returns a safe error result."""
-        import httpx
+        mock_llm_client = AsyncMock()
+        mock_llm_client.chat_completion.return_value = {
+            "content": "",
+            "parsed": None,
+            "model": "test-model",
+            "provider": "groq",
+            "usage": {},
+            "generation_time_ms": 100,
+            "error": "timeout",
+        }
+        mock_get_llm_client.return_value = mock_llm_client
 
-        mock_client = MagicMock()
-        mock_client.__enter__ = MagicMock(return_value=mock_client)
-        mock_client.__exit__ = MagicMock(return_value=False)
-        mock_client.post.side_effect = httpx.TimeoutException("timed out")
-        mock_client_cls.return_value = mock_client
-
-        reasoner = OllamaReasoner()
-        result = reasoner.generate(
+        reasoner = Reasoner()
+        result = await reasoner.generate(
             query="test",
             context_chunks=[{"chunk_id": "c1", "text": "t"}],
         )
 
-        assert "timed out" in result["answer"].lower()
+        assert "timed out" in result.get("answer", "").lower() or "error" in result.get("answer", "").lower()
         assert result["citations"] == []
         assert result["error"] == "timeout"

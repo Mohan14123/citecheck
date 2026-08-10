@@ -26,7 +26,6 @@ Usage:
 """
 
 import asyncio
-import json
 import logging
 import time
 from typing import Any, Dict, List, Optional, TypedDict
@@ -34,6 +33,7 @@ from typing import Any, Dict, List, Optional, TypedDict
 from langgraph.graph import END, StateGraph
 
 from backend.app.config import get_pipeline_config
+from backend.app.graph.scoring import build_citations_from_chunks, compute_confidence
 from backend.app.llm.llm_client import get_llm_client, extract_json
 
 logger = logging.getLogger(__name__)
@@ -48,38 +48,38 @@ class AnalyzerState(TypedDict, total=False):
     """State object for the analyzer LangGraph pipeline."""
 
     # ── Input ────────────────────────────────────────────────
-    document_text: str              # Raw uploaded document text
-    llm_provider: str               # BYOK: provider name (groq/grok/openai/ollama)
-    llm_api_key: str                # BYOK: user's API key
+    document_text: str  # Raw uploaded document text
+    llm_provider: str  # BYOK: provider name (groq/grok/openai/ollama)
+    llm_api_key: str  # BYOK: user's API key
 
     # ── Extract Node Output ──────────────────────────────────
-    summary: str                    # Plain-English document summary
-    cause: str                      # Primary legal issue
-    parties: List[str]              # Parties involved
-    key_facts: List[str]            # Factual claims that may constitute violations
-    search_queries: List[str]       # Optimized search queries for retrieval
+    summary: str  # Plain-English document summary
+    cause: str  # Primary legal issue
+    parties: List[str]  # Parties involved
+    key_facts: List[str]  # Factual claims that may constitute violations
+    search_queries: List[str]  # Optimized search queries for retrieval
 
     # ── Retrieval Output ─────────────────────────────────────
-    qdrant_results: List[Dict]      # Qdrant semantic search hits
-    postgres_results: List[Dict]    # PostgreSQL keyword hits
-    neo4j_results: List[Dict]       # Neo4j structural traversal hits
-    rrf_results: List[Dict]         # Merged RRF results (top-20)
+    qdrant_results: List[Dict]  # Qdrant semantic search hits
+    postgres_results: List[Dict]  # PostgreSQL keyword hits
+    neo4j_results: List[Dict]  # Neo4j structural traversal hits
+    rrf_results: List[Dict]  # Merged RRF results (top-20)
 
     # ── Rerank Output ────────────────────────────────────────
-    reranked_results: List[Dict]    # Cross-encoder filtered (top-6)
-    context_chunks: List[Dict]      # Final context chunks for LLM
+    reranked_results: List[Dict]  # Cross-encoder filtered (top-6)
+    context_chunks: List[Dict]  # Final context chunks for LLM
 
     # ── Reasoning Output ─────────────────────────────────────
-    violations: List[Dict]          # Identified violations
+    violations: List[Dict]  # Identified violations
     recommended_actions: List[str]  # Suggested legal actions
-    overall_assessment: str         # Summary assessment
+    overall_assessment: str  # Summary assessment
 
     # ── Verification Output ──────────────────────────────────
-    verified: bool                  # Citation verification passed
-    invalid_citations: List[str]    # Chunk IDs that failed verification
+    verified: bool  # Citation verification passed
+    invalid_citations: List[str]  # Chunk IDs that failed verification
 
     # ── Output ───────────────────────────────────────────────
-    confidence_score: float         # Multi-signal confidence (0.0-1.0)
+    confidence_score: float  # Multi-signal confidence (0.0-1.0)
     processing_metadata: Dict[str, Any]
     error: Optional[str]
 
@@ -150,7 +150,9 @@ async def extract_node(state: AnalyzerState) -> dict:
 
     # Truncate very long documents to fit context window
     if len(document_text) > 15000:
-        document_text = document_text[:15000] + "\n\n[... document truncated for analysis ...]"
+        document_text = (
+            document_text[:15000] + "\n\n[... document truncated for analysis ...]"
+        )
 
     prompt = f"""DOCUMENT TO ANALYZE:
 ---
@@ -159,6 +161,7 @@ async def extract_node(state: AnalyzerState) -> dict:
 
 Analyze this document and respond with the required JSON format."""
 
+    result = {}
     try:
         client = get_llm_client()
         result = await client.quick_completion(
@@ -189,7 +192,7 @@ Analyze this document and respond with the required JSON format."""
     elapsed = round((time.time() - start) * 1000, 1)
     meta = state.get("processing_metadata", {})
     meta["extract_time_ms"] = elapsed
-    meta["extract_model"] = result.get("model", "") if "result" in dir() else ""
+    meta["extract_model"] = result.get("model", "")
 
     return {
         "summary": data.get("summary", ""),
@@ -247,8 +250,8 @@ async def hybrid_retrieve_node(state: AnalyzerState) -> dict:
             try:
                 from backend.app.retrieval.qdrant_search import get_qdrant_agent
 
-                agent = get_qdrant_agent()
-                results = agent.search(query=query, top_k=10)
+                qdrant_agent = get_qdrant_agent()
+                results = qdrant_agent.search(query=query, top_k=10)
                 all_qdrant.extend(results)
                 logger.info(f"  Qdrant ({query[:40]}...): {len(results)} hits")
             except Exception as e:
@@ -260,10 +263,10 @@ async def hybrid_retrieve_node(state: AnalyzerState) -> dict:
                 from backend.app.retrieval.postgres_search import get_postgres_agent
                 from backend.app.database import SessionLocal
 
-                agent = get_postgres_agent()
+                pg_agent = get_postgres_agent()
                 db = SessionLocal()
                 try:
-                    results = agent.search(query=query, db=db, top_k=10)
+                    results = pg_agent.search(query=query, db=db, top_k=10)
                     all_postgres.extend(results)
                     logger.info(f"  PostgreSQL ({query[:40]}...): {len(results)} hits")
                 finally:
@@ -287,9 +290,12 @@ async def hybrid_retrieve_node(state: AnalyzerState) -> dict:
             try:
                 from backend.app.retrieval.neo4j_search import get_neo4j_agent
 
-                agent = get_neo4j_agent()
+                neo4j_agent = get_neo4j_agent()
                 neo4j_results = await asyncio.to_thread(
-                    agent.search, list(seed_ids), 2, 20
+                    neo4j_agent.search,
+                    seed_section_ids=list(seed_ids),
+                    max_hops=2,
+                    max_results=20,
                 )
                 all_neo4j.extend(neo4j_results)
                 logger.info(f"  Neo4j: {len(neo4j_results)} from {len(seed_ids)} seeds")
@@ -493,6 +499,7 @@ Based ONLY on the retrieved legal sections above, identify all violations presen
 For each violation, you MUST use the exact chunk_id from the context sections.
 Respond with the required JSON format."""
 
+    result = {}
     try:
         client = get_llm_client()
         result = await client.quick_completion(
@@ -522,7 +529,7 @@ Respond with the required JSON format."""
     elapsed = round((time.time() - start) * 1000, 1)
     meta = state.get("processing_metadata", {})
     meta["reasoning_time_ms"] = elapsed
-    meta["reasoning_model"] = result.get("model", "") if "result" in dir() else ""
+    meta["reasoning_model"] = result.get("model", "")
     meta["violations_count"] = len(violations)
 
     logger.info(
@@ -603,79 +610,23 @@ def verify_citations_node(state: AnalyzerState) -> dict:
 
 
 def format_report_node(state: AnalyzerState) -> dict:
-    """
-    LangGraph node: Assemble the final structured report with confidence scores.
-
-    Computes a multi-signal confidence score based on:
-    1. Verification status (40%)
-    2. Number of violations with valid citations (20%)
-    3. Reranker scores (25%)
-    4. Source diversity (15%)
-    """
+    """LangGraph node: Assemble the final structured report with confidence scores."""
     start = time.time()
     meta = state.get("processing_metadata", {})
 
-    # ── Confidence Score ────────────────────────────────────
-    score = 0.0
+    # Use violations as the citation key for the analyzer pipeline
+    confidence = compute_confidence(
+        state, citation_key="violations", citation_threshold=2
+    )
 
-    # Signal 1: Verification (40%)
-    if state.get("verified", False):
-        score += 0.40
-    else:
-        # Partial credit: ratio of valid citations
-        violations = state.get("violations", [])
-        invalid_count = len(state.get("invalid_citations", []))
-        total_cited = sum(1 for v in violations if v.get("chunk_id"))
-        if total_cited > 0 and invalid_count < total_cited:
-            valid_ratio = (total_cited - invalid_count) / total_cited
-            score += 0.40 * valid_ratio * 0.5
-
-    # Signal 2: Violation quality (20%)
-    violations = state.get("violations", [])
-    cited_violations = [v for v in violations if v.get("chunk_id")]
-    if len(cited_violations) >= 2:
-        score += 0.20
-    elif len(cited_violations) == 1:
-        score += 0.10
-
-    # Signal 3: Reranker scores (25%)
-    reranked = state.get("reranked_results", [])
-    if reranked:
-        avg_score = sum(
-            r.get("reranker_score", r.get("score", 0)) for r in reranked
-        ) / len(reranked)
-        score += 0.25 * min(avg_score, 1.0)
-
-    # Signal 4: Source diversity (15%)
-    source_count = 0
-    if state.get("qdrant_results"):
-        source_count += 1
-    if state.get("postgres_results"):
-        source_count += 1
-    if state.get("neo4j_results"):
-        source_count += 1
-    score += 0.15 * (source_count / 3.0)
-
-    confidence = round(min(score, 1.0), 3)
-
-    # ── Build citations list from context chunks ────────────
-    context_chunks = state.get("context_chunks", [])
-    citations = []
-    for chunk in context_chunks:
-        citations.append({
-            "chunk_id": chunk.get("chunk_id", ""),
-            "section_id": chunk.get("section_id", ""),
-            "act_id": chunk.get("act_id", ""),
-            "section_number": chunk.get("section_number"),
-            "section_title": chunk.get("section_title"),
-            "relevance_score": chunk.get("reranker_score", chunk.get("score")),
-        })
+    citations = build_citations_from_chunks(state.get("context_chunks", []))
 
     elapsed = round((time.time() - start) * 1000, 1)
     meta["format_time_ms"] = elapsed
     meta["confidence_score"] = confidence
     meta["citation_count"] = len(citations)
 
+    violations = state.get("violations", [])
     logger.info(
         f"Analyzer report formatted: confidence={confidence}, "
         f"verified={state.get('verified', False)}, "
@@ -686,6 +637,7 @@ def format_report_node(state: AnalyzerState) -> dict:
         "confidence_score": confidence,
         "processing_metadata": meta,
     }
+
 
 
 # ══════════════════════════════════════════════════════════════
@@ -788,8 +740,7 @@ async def ainvoke_analyzer_pipeline(
     }
 
     logger.info(
-        f"Invoking analyzer pipeline: {len(document_text)} chars "
-        f"(provider={provider})"
+        f"Invoking analyzer pipeline: {len(document_text)} chars (provider={provider})"
     )
 
     try:
@@ -799,20 +750,9 @@ async def ainvoke_analyzer_pipeline(
         metadata = final_state.get("processing_metadata", {})
         metadata["total_time_ms"] = elapsed
 
-        # Build citations from context chunks
-        context_chunks = final_state.get("context_chunks", [])
-        citations = []
-        for chunk in context_chunks:
-            citations.append({
-                "chunk_id": chunk.get("chunk_id", ""),
-                "section_id": chunk.get("section_id", ""),
-                "act_id": chunk.get("act_id", ""),
-                "section_number": chunk.get("section_number"),
-                "section_title": chunk.get("section_title"),
-                "relevance_score": chunk.get(
-                    "reranker_score", chunk.get("score")
-                ),
-            })
+        citations = build_citations_from_chunks(
+            final_state.get("context_chunks", [])
+        )
 
         result = {
             "summary": final_state.get("summary", ""),

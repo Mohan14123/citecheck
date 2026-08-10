@@ -1,22 +1,6 @@
-"""
-Ollama LLM Client for the Legislative Intelligence Platform.
+"""LLM reasoning agent — prompt construction, JSON parsing, intent classification."""
 
-Provides a synchronous HTTP client for calling Qwen3-30B-A3B via Ollama's
-/api/generate endpoint. Includes intent-specific prompt templates (CHG-015)
-for QA, compliance, and amendment queries.
-
-All LLM inference runs on GPU (6GB VRAM reserved for the 30B model).
-This module handles prompt construction, JSON parsing, and error recovery.
-
-Usage:
-    from backend.app.agents.reasoning import OllamaReasoner
-    reasoner = OllamaReasoner()
-    result = reasoner.generate(query, context_chunks, intent="qa")
-"""
-
-import json
 import logging
-import re
 import time
 from typing import Any, Optional
 
@@ -107,7 +91,7 @@ def _build_context_block(context_chunks: list[dict]) -> str:
     """
     if not context_chunks:
         return "No legal sections were retrieved for this query."
-        
+
     pipeline_cfg = get_pipeline_config()
     optimize = pipeline_cfg.get("output", {}).get("enable_context_optimization", False)
 
@@ -120,7 +104,7 @@ def _build_context_block(context_chunks: list[dict]) -> str:
         section_title = chunk.get("section_title", "")
         chapter = chunk.get("chapter", "")
         text = chunk.get("text", "")
-        
+
         # Context optimization (CHG-010)
         if optimize and len(text) > 2500:
             text = text[:2500] + "\n... [Text truncated for optimization]"
@@ -143,45 +127,10 @@ def _build_context_block(context_chunks: list[dict]) -> str:
     return "\n".join(blocks)
 
 
-def _extract_json(text: str) -> Optional[dict]:
-    """
-    Extract JSON from LLM response text.
-
-    Handles cases where the LLM wraps JSON in markdown code blocks
-    or includes extra text before/after the JSON.
-    """
-    # Try direct parse first
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        pass
-
-    # Try extracting from markdown code block
-    code_block_match = re.search(r"```(?:json)?\s*\n?(.*?)\n?\s*```", text, re.DOTALL)
-    if code_block_match:
-        try:
-            return json.loads(code_block_match.group(1))
-        except json.JSONDecodeError:
-            pass
-
-    # Try finding first { ... } block
-    brace_match = re.search(r"\{.*\}", text, re.DOTALL)
-    if brace_match:
-        try:
-            return json.loads(brace_match.group(0))
-        except json.JSONDecodeError:
-            pass
-
-    return None
 
 
 class Reasoner:
-    """
-    Synchronous Unified reasoner for Qwen3/Llama4 reasoning.
-
-    Calls the Unified LLM API to generate structured JSON answers
-    with citations from retrieved legal context.
-    """
+    """Async reasoner — generates structured JSON answers with citations from legal context."""
 
     def __init__(self):
         """Initialize with settings from config."""
@@ -192,10 +141,10 @@ class Reasoner:
         self.num_ctx = gen_cfg.get("num_ctx", 8192)
         self.temperature = gen_cfg.get("temperature", 0.3)
         self.thinking = gen_cfg.get("thinking", False)
-        
+
         # Hardcode Ollama base URL for classify_intent and rewrite_query
         self.base_url = "http://localhost:11434"
-        
+
         logger.info(f"Reasoner initialized: fallback_model={self.model}")
 
     async def generate(
@@ -226,7 +175,10 @@ class Reasoner:
         # Build messages
         messages = [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"=== LEGAL CONTEXT ===\n{context_block}\n=== END CONTEXT ===\n\nQUESTION: {query}\n\nRespond with valid JSON only."}
+            {
+                "role": "user",
+                "content": f"=== LEGAL CONTEXT ===\n{context_block}\n=== END CONTEXT ===\n\nQUESTION: {query}\n\nRespond with valid JSON only.",
+            },
         ]
 
         client = get_llm_client()
@@ -235,7 +187,7 @@ class Reasoner:
             provider=provider,
             api_key=api_key,
             json_mode=True,
-            temperature=self.temperature
+            temperature=self.temperature,
         )
 
         parsed = result.get("parsed")
@@ -275,7 +227,11 @@ class Reasoner:
             # JSON parsing failed — return raw text as answer with no citations
             logger.warning("Failed to parse JSON from LLM response, using raw text")
             return {
-                "answer": raw_text.strip() if raw_text else "Error: LLM returned empty response or failed.",
+                "answer": (
+                    raw_text.strip()
+                    if raw_text
+                    else "Error: LLM returned empty response or failed."
+                ),
                 "citations": [],
                 "raw_response": raw_text,
                 "model": result.get("model", self.model),
@@ -341,22 +297,41 @@ class Reasoner:
             logger.error(f"Intent classification failed: {e}, defaulting to 'qa'")
             return "qa"
 
-    async def rewrite_query(self, query: str, intent: str) -> str:
+    async def rewrite_query(
+        self,
+        query: str,
+        intent: str,
+        chat_history: Optional[list[dict[str, str]]] = None,
+    ) -> str:
         """
         Rewrite a user query into an optimized retrieval query (CHG-006).
 
-        Expands the query with legal terminology and removes ambiguity
-        to improve retrieval recall.
+        Expands the query with legal terminology, removes ambiguity,
+        and resolves pronouns/context from chat history to improve retrieval recall.
         """
+        history_text = ""
+        if chat_history:
+            history_lines = []
+            for msg in chat_history[-3:]:  # Use last 3 messages for context
+                role = msg.get("role", "user")
+                content = msg.get("content", "")
+                history_lines.append(f"{role.capitalize()}: {content}")
+            if history_lines:
+                history_text = (
+                    "Recent Chat History:\n" + "\n".join(history_lines) + "\n\n"
+                )
+
         prompt = (
             "You are a legal search query optimizer. Rewrite the following user query "
             "into an optimized search query that uses precise legal terminology.\n\n"
             "Rules:\n"
             "1. Expand abbreviations and colloquial terms into formal legal language.\n"
             "2. Add relevant legal keywords that would improve retrieval.\n"
-            "3. Keep the rewritten query concise (under 50 words).\n"
-            "4. Return ONLY the rewritten query text. No explanation.\n\n"
-            f"Intent: {intent}\n"
+            "3. If the query uses pronouns (it, they, this) or relies on previous context, use the Chat History to resolve what they refer to.\n"
+            "4. Keep the rewritten query concise (under 50 words).\n"
+            "5. Return ONLY the rewritten query text. No explanation.\n\n"
+            f"Intent: {intent}\n\n"
+            f"{history_text}"
             f"Original query: {query}\n\n"
             "Rewritten query:"
         )

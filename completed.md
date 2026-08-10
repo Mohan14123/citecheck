@@ -73,3 +73,29 @@ We successfully completed the ingestion of all pending acts and implemented the 
 - **Details**: Added `POST /v1/analyze/upload` for PDF, DOCX, and TXT processing. Enabled semantic caching using BGE-M3 embeddings. Added cache endpoints to `admin.py`.
 
 - **Phase 6:** Cleaned up unused files, updated pipeline BYOK bindings, and wrote demo scripts.
+
+## Codebase Audit — Bug Fixes (2026-08-09)
+- **Date**: 2026-08-09
+- **Status**: Completed
+- **Scope**: Full audit of 36 source files. Found and fixed 9 issues across 7 files.
+- **HIGH severity fixes**:
+  - **streaming.py**: SSE `result` event always sent empty answer — fixed by accumulating state across node updates instead of reading only from `format_output`
+  - **qdrant_search.py**: Removed 500-char text truncation that gutted the LLM context window and broke citation verification
+  - **postgres_search.py**: Same 500-char truncation fix
+  - **requirements.txt**: Fixed non-existent `pytest-asyncio==1.4.0` to `>=0.23.0`
+- **MEDIUM severity fixes**:
+  - **analyzer_workflow.py**: Fixed `"result" in dir()` to prevent `UnboundLocalError` by initializing `result = {}` before try blocks
+  - **neo4j_search.py**: Added PostgreSQL text hydration for Neo4j results — without text, the reranker skips them and the LLM gets empty context
+- **LOW severity fixes**:
+  - **streaming.py**: Fixed docstring GET→POST, `chat_history` None safety, and `retry_count` tracking from accumulated state
+
+## 2026-08-10 — P0 Slop Cleanup (dead code + duplicates)
+
+- **Removed dead `_extract_json`** from `backend/app/agents/reasoning.py` — exact duplicate of `extract_json` in `llm_client.py`, never called at runtime
+- **Fixed stale module docstring** in `reasoning.py` — was claiming "Ollama LLM Client", "synchronous", "6GB VRAM for 30B model" when the class is actually an async BYOK Reasoner
+- **Fixed stale class docstring** in `reasoning.py` — said "Synchronous" but `generate()` is `async`
+- **Removed dead imports** `json`, `re` from `reasoning.py` (only used by deleted `_extract_json`)
+- **Extracted shared `compute_confidence()`** into new `backend/app/graph/scoring.py` — was duplicated between `format.py` (QA pipeline) and `analyzer_workflow.py` (analyzer pipeline) with identical 4-signal algorithm
+- **Extracted shared `build_citations_from_chunks()`** into `scoring.py` — same citation-building loop was copy-pasted 3 times across `analyzer_workflow.py` (×2) and `qa.py`
+- **Updated `backend/tests/test_reasoning_agent.py`** — imports `extract_json` from canonical `llm_client.py` location
+- **Note**: §14 (retrieval helpers) was flagged as duplicate but on closer inspection the implementations differ (graph node version uses lazy imports + creates its own `SessionLocal()`), so was NOT deduplicated

@@ -1,79 +1,12 @@
-"""
-Output Formatting Node for LangGraph Pipeline.
-
-Packages the final pipeline state into the API response format.
-Computes confidence score from multiple signals (CHG-008) and
-assembles processing metadata.
-"""
+"""Output Formatting Node for LangGraph Pipeline."""
 
 import logging
 import time
 
-from backend.app.config import get_pipeline_config
+from backend.app.graph.scoring import compute_confidence
 from backend.app.graph.state import PipelineState
 
 logger = logging.getLogger(__name__)
-
-
-def _compute_confidence(state: PipelineState) -> float:
-    """
-    Compute multi-signal confidence score (CHG-008).
-
-    Combines signals from:
-    1. Verification status (verified = high confidence boost)
-    2. Number of citations (more = higher confidence)
-    3. Reranker scores (higher = better retrieval quality)
-    4. Number of retrieval sources that returned results
-
-    Returns:
-        Float between 0.0 and 1.0.
-    """
-    pipeline_cfg = get_pipeline_config()
-    output_cfg = pipeline_cfg.get("output", {})
-
-    if not output_cfg.get("enable_confidence_score", True):
-        return 0.0
-
-    score = 0.0
-
-    # Signal 1: Verification status (40% weight)
-    if state.get("verified", False):
-        score += 0.40
-    else:
-        # Partial credit if there are any valid citations
-        invalid_count = len(state.get("invalid_citations", []))
-        total_citations = len(state.get("citations", []))
-        if total_citations > 0 and invalid_count < total_citations:
-            valid_ratio = (total_citations - invalid_count) / total_citations
-            score += 0.40 * valid_ratio * 0.5  # Halved because verification failed
-
-    # Signal 2: Citation count (20% weight)
-    citation_count = len(state.get("citations", []))
-    if citation_count >= 3:
-        score += 0.20
-    elif citation_count >= 1:
-        score += 0.20 * (citation_count / 3.0)
-
-    # Signal 3: Reranker scores (25% weight)
-    reranked = state.get("reranked_results", [])
-    if reranked:
-        avg_reranker_score = sum(
-            r.get("reranker_score", r.get("score", 0)) for r in reranked
-        ) / len(reranked)
-        # Normalize — reranker scores are typically 0-1 after normalization
-        score += 0.25 * min(avg_reranker_score, 1.0)
-
-    # Signal 4: Source diversity (15% weight)
-    source_count = 0
-    if state.get("qdrant_results"):
-        source_count += 1
-    if state.get("postgres_results"):
-        source_count += 1
-    if state.get("neo4j_results"):
-        source_count += 1
-    score += 0.15 * (source_count / 3.0)
-
-    return round(min(score, 1.0), 3)
 
 
 def format_node(state: PipelineState) -> dict:
@@ -93,7 +26,7 @@ def format_node(state: PipelineState) -> dict:
     metadata = state.get("processing_metadata", {})
 
     # Compute confidence score (CHG-008)
-    confidence = _compute_confidence(state)
+    confidence = compute_confidence(state)
 
     # Build comprehensive processing metadata
     qdrant_count = len(state.get("qdrant_results", []))
