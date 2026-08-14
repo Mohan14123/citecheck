@@ -35,9 +35,7 @@ from backend.app.config import get_pipeline_config
 logger = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════
-# Provider Configuration
-# ══════════════════════════════════════════════════════════════
+# --- Provider Configuration ---
 
 PROVIDER_CONFIG: dict[str, dict[str, Any]] = {
     "groq": {
@@ -77,9 +75,7 @@ def get_provider_config(provider: str) -> dict[str, Any]:
     return PROVIDER_CONFIG[provider]
 
 
-# ══════════════════════════════════════════════════════════════
-# JSON Extraction Utility
-# ══════════════════════════════════════════════════════════════
+# --- JSON Extraction Utility ---
 
 
 def extract_json(text: str) -> Optional[dict]:
@@ -117,9 +113,7 @@ def extract_json(text: str) -> Optional[dict]:
     return None
 
 
-# ══════════════════════════════════════════════════════════════
-# Unified LLM Client
-# ══════════════════════════════════════════════════════════════
+# --- Unified LLM Client ---
 
 
 class UnifiedLLMClient:
@@ -184,7 +178,9 @@ class UnifiedLLMClient:
 
         base_url = config["base_url"]
         model = model or self._default_model or config["default_model"]
-        temperature = temperature if temperature is not None else self._default_temperature
+        temperature = (
+            temperature if temperature is not None else self._default_temperature
+        )
         max_tokens = max_tokens or self._default_max_tokens or config["max_tokens"]
 
         # Validate API key for cloud providers
@@ -244,7 +240,9 @@ class UnifiedLLMClient:
 
         except httpx.TimeoutException:
             elapsed_ms = round((time.time() - start) * 1000, 1)
-            logger.error(f"LLM request timed out after {elapsed_ms}ms ({provider}/{model})")
+            logger.error(
+                f"LLM request timed out after {elapsed_ms}ms ({provider}/{model})"
+            )
             return {
                 "content": "",
                 "parsed": None,
@@ -334,9 +332,7 @@ class UnifiedLLMClient:
         )
 
 
-# ══════════════════════════════════════════════════════════════
-# Module-level Singleton
-# ══════════════════════════════════════════════════════════════
+# --- Module-level Singleton ---
 
 _client: Optional[UnifiedLLMClient] = None
 

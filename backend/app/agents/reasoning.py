@@ -13,9 +13,7 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 
-# ══════════════════════════════════════════════════════════════
-# Prompt Templates (CHG-015: Answer-Type Prompt Routing)
-# ══════════════════════════════════════════════════════════════
+# --- Prompt Templates (CHG-015: Answer-Type Prompt Routing) ---
 
 QA_SYSTEM_PROMPT = """You are a legal research assistant for Indian legislation. You answer questions ONLY based on the legal text provided below. You do NOT use any prior knowledge about the law.
 

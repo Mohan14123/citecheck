@@ -39,9 +39,7 @@ from backend.app.llm.llm_client import get_llm_client, extract_json
 logger = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════
-# Analyzer Pipeline State
-# ══════════════════════════════════════════════════════════════
+# --- Analyzer Pipeline State ---
 
 
 class AnalyzerState(TypedDict, total=False):
@@ -84,9 +82,7 @@ class AnalyzerState(TypedDict, total=False):
     error: Optional[str]
 
 
-# ══════════════════════════════════════════════════════════════
-# Prompt Templates
-# ══════════════════════════════════════════════════════════════
+# --- Prompt Templates ---
 
 EXTRACT_SYSTEM_PROMPT = """You are a legal document analyst specializing in Indian law. Your task is to read a legal document (court order, bill, contract, regulatory filing) and extract structured information.
 
@@ -131,9 +127,7 @@ OUTPUT FORMAT (strict JSON):
 }"""
 
 
-# ══════════════════════════════════════════════════════════════
-# Node 1: Extract
-# ══════════════════════════════════════════════════════════════
+# --- Node 1: Extract ---
 
 
 async def extract_node(state: AnalyzerState) -> dict:
@@ -204,9 +198,7 @@ Analyze this document and respond with the required JSON format."""
     }
 
 
-# ══════════════════════════════════════════════════════════════
-# Node 2: Hybrid Retrieve
-# ══════════════════════════════════════════════════════════════
+# --- Node 2: Hybrid Retrieve ---
 
 
 async def hybrid_retrieve_node(state: AnalyzerState) -> dict:
@@ -356,9 +348,7 @@ async def hybrid_retrieve_node(state: AnalyzerState) -> dict:
     }
 
 
-# ══════════════════════════════════════════════════════════════
-# Node 3: Rerank
-# ══════════════════════════════════════════════════════════════
+# --- Node 3: Rerank ---
 
 
 async def rerank_node(state: AnalyzerState) -> dict:
@@ -414,9 +404,7 @@ async def rerank_node(state: AnalyzerState) -> dict:
     }
 
 
-# ══════════════════════════════════════════════════════════════
-# Node 4: Reason Violations
-# ══════════════════════════════════════════════════════════════
+# --- Node 4: Reason Violations ---
 
 
 async def reason_violations_node(state: AnalyzerState) -> dict:
@@ -545,9 +533,7 @@ Respond with the required JSON format."""
     }
 
 
-# ══════════════════════════════════════════════════════════════
-# Node 5: Verify Citations
-# ══════════════════════════════════════════════════════════════
+# --- Node 5: Verify Citations ---
 
 
 def verify_citations_node(state: AnalyzerState) -> dict:
@@ -604,9 +590,7 @@ def verify_citations_node(state: AnalyzerState) -> dict:
     }
 
 
-# ══════════════════════════════════════════════════════════════
-# Node 6: Format Report
-# ══════════════════════════════════════════════════════════════
+# --- Node 6: Format Report ---
 
 
 def format_report_node(state: AnalyzerState) -> dict:
@@ -640,9 +624,7 @@ def format_report_node(state: AnalyzerState) -> dict:
 
 
 
-# ══════════════════════════════════════════════════════════════
-# Graph Builder & Invocation
-# ══════════════════════════════════════════════════════════════
+# --- Graph Builder & Invocation ---
 
 
 def build_analyzer_graph():

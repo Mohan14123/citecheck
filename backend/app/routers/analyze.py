@@ -45,8 +45,7 @@ def _extract_text_from_bytes(content: bytes, filename: str, content_type: str) -
     Extract plain text from bytes recursively (supports ZIP archives).
     """
     logger.info(
-        f"Extracting text from: {filename} "
-        f"({content_type}, {len(content)} bytes)"
+        f"Extracting text from: {filename} ({content_type}, {len(content)} bytes)"
     )
 
     # ── PDF ──────────────────────────────────────────────────
@@ -90,7 +89,9 @@ def _extract_text_from_bytes(content: bytes, filename: str, content_type: str) -
             text = "\n\n".join(paragraphs)
             if not text.strip():
                 raise ValueError("DOCX appears to be empty")
-            logger.info(f"DOCX parsed: {len(text)} characters, {len(paragraphs)} paragraphs")
+            logger.info(
+                f"DOCX parsed: {len(text)} characters, {len(paragraphs)} paragraphs"
+            )
             return text.strip()
         except ImportError:
             raise HTTPException(
@@ -105,18 +106,21 @@ def _extract_text_from_bytes(content: bytes, filename: str, content_type: str) -
             )
 
     # ── ZIP ──────────────────────────────────────────────────
-    if content_type in ["application/zip", "application/x-zip-compressed"] or filename.lower().endswith(".zip"):
+    if content_type in [
+        "application/zip",
+        "application/x-zip-compressed",
+    ] or filename.lower().endswith(".zip"):
         try:
             import zipfile
             from io import BytesIO
-            
+
             combined_text = []
             with zipfile.ZipFile(BytesIO(content)) as z:
                 for file_info in z.infolist():
-                    if file_info.is_dir() or file_info.filename.startswith('__MACOSX'):
+                    if file_info.is_dir() or file_info.filename.startswith("__MACOSX"):
                         continue
-                        
-                    ext = file_info.filename.lower().split('.')[-1]
+
+                    ext = file_info.filename.lower().split(".")[-1]
                     if ext == "pdf":
                         ctype = "application/pdf"
                     elif ext == "docx":
@@ -124,27 +128,34 @@ def _extract_text_from_bytes(content: bytes, filename: str, content_type: str) -
                     elif ext in ["txt", "md", "text"]:
                         ctype = "text/plain"
                     else:
-                        continue # Skip unsupported internal files
-                        
+                        continue  # Skip unsupported internal files
+
                     with z.open(file_info) as f:
                         file_bytes = f.read()
                         try:
-                            extracted = _extract_text_from_bytes(file_bytes, file_info.filename, ctype)
+                            extracted = _extract_text_from_bytes(
+                                file_bytes, file_info.filename, ctype
+                            )
                             if extracted:
-                                combined_text.append(f"--- Document: {file_info.filename} ---\n{extracted}")
+                                combined_text.append(
+                                    f"--- Document: {file_info.filename} ---\n{extracted}"
+                                )
                         except Exception as e:
-                            logger.warning(f"Failed to extract {file_info.filename} from zip: {e}")
-                            
+                            logger.warning(
+                                f"Failed to extract {file_info.filename} from zip: {e}"
+                            )
+
             if not combined_text:
-                raise ValueError("ZIP archive contains no readable text/PDF/DOCX documents.")
+                raise ValueError(
+                    "ZIP archive contains no readable text/PDF/DOCX documents."
+                )
             return "\n\n".join(combined_text)
         except zipfile.BadZipFile:
             raise HTTPException(status_code=400, detail="Invalid ZIP archive.")
 
     # ── Plain Text / Markdown ────────────────────────────────
-    if (
-        content_type.startswith("text/")
-        or filename.lower().endswith((".txt", ".md", ".text"))
+    if content_type.startswith("text/") or filename.lower().endswith(
+        (".txt", ".md", ".text")
     ):
         try:
             text = content.decode("utf-8")
@@ -212,9 +223,7 @@ def _build_response(result: dict) -> AnalyzeResponse:
     )
 
 
-# ══════════════════════════════════════════════════════════════
-# Endpoint 1: Analyze raw text (JSON body)
-# ══════════════════════════════════════════════════════════════
+# --- Endpoint 1: Analyze raw text (JSON body) ---
 
 
 @router.post("/analyze", response_model=AnalyzeResponse, tags=["Analyze"])
@@ -260,9 +269,7 @@ async def analyze_endpoint(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ══════════════════════════════════════════════════════════════
-# Endpoint 2: Analyze uploaded file (multipart/form-data)
-# ══════════════════════════════════════════════════════════════
+# --- Endpoint 2: Analyze uploaded file (multipart/form-data) ---
 
 
 @router.post("/analyze/upload", response_model=AnalyzeResponse, tags=["Analyze"])

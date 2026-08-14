@@ -1,7 +1,7 @@
 """
-Ingestion Orchestrator for Legislative Intelligence Platform (Enterprise Edition).
+Ingestion Orchestrator for Legislative Intelligence Platform.
 
-Orchestrates the full ingestion pipeline targeting the Enterprise RAG stack:
+Orchestrates the full ingestion pipeline:
   1. Parse input (PDF or Markdown)
   2. Extract hierarchy (chapters, parts, sections)
   3. Extract entities (obligations, penalties, authorities, cross-refs)
@@ -71,9 +71,10 @@ def run_ingestion(
     neo4j_user: str = "neo4j",
     neo4j_password: str = "legai_password",
     max_chunk_chars: int = 2000,
+    recreate_qdrant: bool = False,
 ) -> dict:
     """
-    Run the full Enterprise ingestion pipeline.
+    Run the full ingestion pipeline.
 
     Args:
         file_path: Path to the source file (PDF or Markdown).
@@ -99,9 +100,7 @@ def run_ingestion(
     pipeline_start = time.time()
     stats = {"act_id": act_id, "act_name": act_name, "year": year}
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 1: Parse
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 1: Parse ---
     stage_start = time.time()
     logger.info("=" * 60)
     logger.info(f"STAGE 1: Parsing {file_path}")
@@ -122,9 +121,7 @@ def run_ingestion(
     stats["parse_time_s"] = round(time.time() - stage_start, 2)
     logger.info(f"Parsed {stats['parse_chars']} chars in {stats['parse_time_s']}s")
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 2: Hierarchy Extraction
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 2: Hierarchy Extraction ---
     stage_start = time.time()
     logger.info("")
     logger.info("=" * 60)
@@ -141,9 +138,7 @@ def run_ingestion(
         logger.error("No sections extracted — aborting pipeline.")
         return stats
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 3: Entity Extraction
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 3: Entity Extraction ---
     stage_start = time.time()
     logger.info("")
     logger.info("=" * 60)
@@ -177,9 +172,7 @@ def run_ingestion(
         f"in {stats['entity_time_s']}s"
     )
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 4: Hierarchical Chunking (CHG-001 + CHG-002)
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 4: Hierarchical Chunking (CHG-001 + CHG-002) ---
     stage_start = time.time()
     logger.info("")
     logger.info("=" * 60)
@@ -192,9 +185,7 @@ def run_ingestion(
     stats["chunking_time_s"] = round(time.time() - stage_start, 2)
     logger.info(f"Created {len(chunks)} chunks in {stats['chunking_time_s']}s")
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 5: PostgreSQL Write
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 5: PostgreSQL Write ---
     if not skip_db:
         stage_start = time.time()
         logger.info("")
@@ -224,9 +215,7 @@ def run_ingestion(
     else:
         logger.info("Skipping PostgreSQL write (--skip-db flag)")
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 6: Qdrant Vector Index Build
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 6: Qdrant Vector Index Build ---
     if not skip_qdrant:
         stage_start = time.time()
         logger.info("")
@@ -241,6 +230,7 @@ def run_ingestion(
                 chunks=chunks,
                 qdrant_url=qdrant_url,
                 collection_name=qdrant_collection,
+                recreate=recreate_qdrant,
             )
             stats["qdrant_vectors"] = qdrant_stats.get("vectors_upserted", 0)
             stats["qdrant_dim"] = qdrant_stats.get("embedding_dim", 0)
@@ -255,9 +245,7 @@ def run_ingestion(
         logger.info("Skipping Qdrant build (--skip-qdrant flag)")
         stats["qdrant_vectors"] = 0
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 7: Neo4j Knowledge Graph Build
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 7: Neo4j Knowledge Graph Build ---
     if not skip_neo4j:
         stage_start = time.time()
         logger.info("")
@@ -294,9 +282,7 @@ def run_ingestion(
         stats["neo4j_nodes"] = 0
         stats["neo4j_edges"] = 0
 
-    # ══════════════════════════════════════════════════════════
-    # STAGE 8: Cross-Store Validation
-    # ══════════════════════════════════════════════════════════
+    # --- STAGE 8: Cross-Store Validation ---
     logger.info("")
     logger.info("=" * 60)
     logger.info("STAGE 8: Cross-store validation")
@@ -313,9 +299,7 @@ def run_ingestion(
     )
     stats["validation"] = validation
 
-    # ══════════════════════════════════════════════════════════
-    # Final Summary
-    # ══════════════════════════════════════════════════════════
+    # --- Final Summary ---
     total_time = round(time.time() - pipeline_start, 2)
     stats["total_time_s"] = total_time
 
@@ -403,7 +387,7 @@ def _validate(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="LegAI Enterprise Ingestion — Ingest legislation into Qdrant + Neo4j + PostgreSQL"
+        description="LegAI Ingestion — Ingest legislation into Qdrant + Neo4j + PostgreSQL"
     )
     parser.add_argument(
         "--file", required=True, help="Path to the source file (PDF or Markdown)"
@@ -459,6 +443,11 @@ def main():
         default=2000,
         help="Maximum characters per chunk before splitting",
     )
+    parser.add_argument(
+        "--recreate",
+        action="store_true",
+        help="Recreate Qdrant collection (wipe all existing vectors before building)",
+    )
 
     args = parser.parse_args()
 
@@ -492,6 +481,7 @@ def main():
         neo4j_user=args.neo4j_user,
         neo4j_password=args.neo4j_password,
         max_chunk_chars=args.max_chunk_chars,
+        recreate_qdrant=args.recreate,
     )
 
     # Save stats to JSON
