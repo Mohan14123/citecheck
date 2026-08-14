@@ -23,39 +23,32 @@ class PipelineState(TypedDict, total=False):
     Fields are optional (total=False) so nodes can incrementally build state.
     """
 
-    # ── Input ────────────────────────────────────────────────────
-    query: str  # Original user query
-    chat_history: list[dict[str, str]]  # Previous user and assistant messages
-    filters: dict[str, Any]  # Metadata filters (act_id, year, chapter, etc.)
+    query: str
+    chat_history: list[dict[str, str]]
+    filters: dict[str, Any]
     llm_provider: str
     llm_api_key: str
 
-    # ── Intent Classification ────────────────────────────────────
-    intent: str  # "qa" | "compliance" | "amendment" | "search"
-    rewritten_query: str  # Optimized retrieval query (CHG-006)
+    intent: str
+    rewritten_query: str
 
-    # ── Retrieval Results ────────────────────────────────────────
-    qdrant_results: list[dict]  # Raw Qdrant semantic search hits
-    postgres_results: list[dict]  # Raw PostgreSQL keyword search hits
-    neo4j_results: list[dict]  # Raw Neo4j structural traversal hits
+    qdrant_results: list[dict]
+    postgres_results: list[dict]
+    neo4j_results: list[dict]
 
-    # ── Fusion & Reranking ───────────────────────────────────────
-    rrf_results: list[dict]  # Merged RRF results (top-20)
-    reranked_results: list[dict]  # Cross-encoder filtered (top-6)
-    context_chunks: list[dict]  # Final context chunks for LLM
+    rrf_results: list[dict]
+    reranked_results: list[dict]
+    context_chunks: list[dict]
 
-    # ── Generation ───────────────────────────────────────────────
-    llm_response: dict  # Raw LLM JSON output
-    answer: str  # Extracted answer text
-    citations: list[Citation]  # Extracted citation objects
+    llm_response: dict
+    answer: str
+    citations: list[Citation]
 
-    # ── Verification ─────────────────────────────────────────────
-    retry_count: int  # Number of LLM retries (max 1)
-    verified: bool  # Citation verification passed
-    invalid_citations: list[str]  # Chunk IDs that failed verification
-    invalid_quotes: list[str]  # Quotes that don't match chunk text
+    retry_count: int
+    verified: bool
+    invalid_citations: list[str]
+    invalid_quotes: list[str]
 
-    # ── Output ───────────────────────────────────────────────────
-    confidence_score: float  # Multi-signal confidence (CHG-008)
-    processing_metadata: dict[str, Any]  # Timing, sources, model info
-    error: str  # Error message if pipeline fails
+    confidence_score: float
+    processing_metadata: dict[str, Any]
+    error: str

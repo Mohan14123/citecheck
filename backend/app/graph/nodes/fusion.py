@@ -11,15 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 def fusion_node(state: PipelineState) -> dict:
-    """
-    LangGraph node: RRF Fusion of multi-source retrieval results.
-
-    Reads qdrant_results, postgres_results, neo4j_results from state
-    and merges them into a single ranked list using Reciprocal Rank Fusion.
-
-    Updates state with:
-        - rrf_results: list[dict] (top-20 merged results)
-    """
+    """LangGraph node: RRF Fusion of multi-source retrieval results."""
     qdrant_results = state.get("qdrant_results", [])
     postgres_results = state.get("postgres_results", [])
     neo4j_results = state.get("neo4j_results", [])

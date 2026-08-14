@@ -13,17 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 def verify_node(state: PipelineState) -> dict:
-    """
-    LangGraph node: Deterministic citation verification.
-
-    Compares LLM-cited chunk_ids against the context chunk_ids
-    using set-difference logic. Optionally verifies quoted text (CHG-009).
-
-    Updates state with:
-        - verified: bool (True if all citations are valid)
-        - invalid_citations: list[str] (chunk IDs that failed)
-        - invalid_quotes: list[str] (quotes that don't match)
-    """
+    """LangGraph node: Deterministic citation verification."""
     citations = state.get("citations", [])
     context_chunks = state.get("context_chunks", [])
 

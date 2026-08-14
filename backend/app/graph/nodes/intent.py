@@ -143,16 +143,7 @@ def _heuristic_classify(query: str) -> str:
 
 
 async def intent_node(state: PipelineState) -> dict:
-    """
-    LangGraph node: Classify query intent.
-
-    Default behavior: Uses LLM-based classification (Qwen3-30B).
-    Fallback: Keyword heuristic when LLM classification is disabled
-    via config.yaml → query.enable_intent_classification: false.
-
-    Updates state with:
-        - intent: "qa" | "compliance" | "amendment" | "search"
-    """
+    """LangGraph node: Classify query intent."""
     query = state.get("query", "")
     start = time.time()
 

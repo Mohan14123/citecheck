@@ -57,10 +57,11 @@
     "AUDIT FIX #12: streaming.py — fixed chat_history None safety",
     "SLOP P0: AI slop audit completed — slop_changes.md produced",
     "SLOP P0: Removed dead _extract_json from reasoning.py + fixed stale docstrings",
-    "SLOP P0: Extracted shared compute_confidence + build_citations_from_chunks into scoring.py"
+    "SLOP P0: Extracted shared compute_confidence + build_citations_from_chunks into scoring.py",
+    "SLOP P0: Trimmed node docstrings and typed dicts (§5, §8) and removed redundant comments (§7)",
+    "SLOP P0: Consolidated duplicate retrieval helpers into retrieval/helpers.py (§10)"
   ],
   "pending_tasks": [
-    "SLOP P0: §14 retrieval helpers — NOT a duplicate (different session mgmt), update report",
     "WP2: Real compliance router with Neo4j IMPOSES traversal + LangGraph (P0)",
     "WP3: Real amendments router with Neo4j AMENDS edge traversal (P0)",
     "REQ-F001: Frontend redesign (ON HOLD — waiting for user designs)"

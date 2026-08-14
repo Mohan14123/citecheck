@@ -10,23 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 async def reasoning_node(state: PipelineState) -> dict:
-    """
-    LangGraph node: LLM reasoning and answer generation.
-
-    Assembles the context window from reranked chunks and calls
-    Qwen3-30B-A3B via Ollama to generate a structured JSON answer
-    with citations.
-
-    On retry (retry_count > 0), includes a reprimand prompt listing
-    the invalid citations from the previous attempt.
-
-    Updates state with:
-        - llm_response: dict (raw parsed LLM output)
-        - answer: str (extracted answer text)
-        - citations: list[dict] (extracted citation objects)
-        - retry_count: int (incremented if retrying)
-        - processing_metadata: dict (updated with LLM timing info)
-    """
+    """LangGraph node: LLM reasoning and answer generation."""
     query = state.get("query", "")
     intent = state.get("intent", "qa")
     context_chunks = state.get("context_chunks", [])

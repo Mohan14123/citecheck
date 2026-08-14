@@ -11,16 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 def rerank_node(state: PipelineState) -> dict:
-    """
-    LangGraph node: Cross-encoder reranking of RRF results.
-
-    Takes rrf_results (top-20) and reranks them using BGE-Reranker-v2-m3
-    to produce reranked_results (top-6) and context_chunks.
-
-    Updates state with:
-        - reranked_results: list[dict] (top-6 reranked chunks)
-        - context_chunks: list[dict] (same as reranked_results, used by LLM)
-    """
+    """LangGraph node: Cross-encoder reranking of RRF results."""
     rrf_results = state.get("rrf_results", [])
     query = state.get("query", "")
 

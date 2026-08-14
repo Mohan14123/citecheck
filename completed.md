@@ -99,3 +99,9 @@ We successfully completed the ingestion of all pending acts and implemented the 
 - **Extracted shared `build_citations_from_chunks()`** into `scoring.py` — same citation-building loop was copy-pasted 3 times across `analyzer_workflow.py` (×2) and `qa.py`
 - **Updated `backend/tests/test_reasoning_agent.py`** — imports `extract_json` from canonical `llm_client.py` location
 - **Note**: §14 (retrieval helpers) was flagged as duplicate but on closer inspection the implementations differ (graph node version uses lazy imports + creates its own `SessionLocal()`), so was NOT deduplicated
+## 2026-08-14 — AI Slop Audit Fixes (Part 2)
+
+- Trimmed docstrings across all graph nodes to be concise and factual (§5).
+- Removed redundant inline comments from routers/compliance.py (§7).
+- Cleaned verbose trailing comments from TypedDicts in state.py and analyzer_workflow.py (§8).
+- Consolidated duplicate retrieval helpers into `retrieval/helpers.py` (§10), unifying the Postgres session logic for use in both routers and async graph nodes.

@@ -10,18 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def format_node(state: PipelineState) -> dict:
-    """
-    LangGraph node: Format final output.
-
-    Assembles the response from pipeline state including:
-    - Confidence score computation
-    - Processing metadata with timing info
-    - Final answer and citation formatting
-
-    Updates state with:
-        - confidence_score: float (0.0 to 1.0)
-        - processing_metadata: dict (comprehensive metadata)
-    """
+    """LangGraph node: Format final output."""
     start = time.time()
     metadata = state.get("processing_metadata", {})
 

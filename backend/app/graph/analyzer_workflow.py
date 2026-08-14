@@ -23,39 +23,32 @@ logger = logging.getLogger(__name__)
 class AnalyzerState(TypedDict, total=False):
     """State object for the analyzer LangGraph pipeline."""
 
-    # ── Input ────────────────────────────────────────────────
-    document_text: str  # Raw uploaded document text
-    llm_provider: str  # BYOK: provider name (groq/grok/openai/ollama)
-    llm_api_key: str  # BYOK: user's API key
+    document_text: str
+    llm_provider: str
+    llm_api_key: str
 
-    # ── Extract Node Output ──────────────────────────────────
-    summary: str  # Plain-English document summary
-    cause: str  # Primary legal issue
-    parties: List[str]  # Parties involved
-    key_facts: List[str]  # Factual claims that may constitute violations
-    search_queries: List[str]  # Optimized search queries for retrieval
+    summary: str
+    cause: str
+    parties: List[str]
+    key_facts: List[str]
+    search_queries: List[str]
 
-    # ── Retrieval Output ─────────────────────────────────────
-    qdrant_results: List[Dict]  # Qdrant semantic search hits
-    postgres_results: List[Dict]  # PostgreSQL keyword hits
-    neo4j_results: List[Dict]  # Neo4j structural traversal hits
-    rrf_results: List[Dict]  # Merged RRF results (top-20)
+    qdrant_results: List[Dict]
+    postgres_results: List[Dict]
+    neo4j_results: List[Dict]
+    rrf_results: List[Dict]
 
-    # ── Rerank Output ────────────────────────────────────────
-    reranked_results: List[Dict]  # Cross-encoder filtered (top-6)
-    context_chunks: List[Dict]  # Final context chunks for LLM
+    reranked_results: List[Dict]
+    context_chunks: List[Dict]
 
-    # ── Reasoning Output ─────────────────────────────────────
-    violations: List[Dict]  # Identified violations
-    recommended_actions: List[str]  # Suggested legal actions
-    overall_assessment: str  # Summary assessment
+    violations: List[Dict]
+    recommended_actions: List[str]
+    overall_assessment: str
 
-    # ── Verification Output ──────────────────────────────────
-    verified: bool  # Citation verification passed
-    invalid_citations: List[str]  # Chunk IDs that failed verification
+    verified: bool
+    invalid_citations: List[str]
 
-    # ── Output ───────────────────────────────────────────────
-    confidence_score: float  # Multi-signal confidence (0.0-1.0)
+    confidence_score: float
     processing_metadata: Dict[str, Any]
     error: Optional[str]
 
@@ -109,12 +102,7 @@ OUTPUT FORMAT (strict JSON):
 
 
 async def extract_node(state: AnalyzerState) -> dict:
-    """
-    LangGraph node: Extract structured information from the uploaded document.
-
-    Uses the LLM to summarize the document, identify the legal cause,
-    parties involved, key facts, and generate optimized search queries.
-    """
+    """LangGraph node: Extract structured information from the uploaded document."""
     start = time.time()
     document_text = state.get("document_text", "")
     provider = state.get("llm_provider", "groq")
@@ -180,13 +168,7 @@ Analyze this document and respond with the required JSON format."""
 
 
 async def hybrid_retrieve_node(state: AnalyzerState) -> dict:
-    """
-    LangGraph node: Full hybrid retrieval across all three sources.
-
-    Runs Qdrant (semantic), PostgreSQL (keyword), and Neo4j (structural)
-    retrieval for each search query, then merges via RRF fusion.
-    Reuses the exact same retrieval modules as the QA pipeline.
-    """
+    """LangGraph node: Full hybrid retrieval across all three sources."""
     start = time.time()
     search_queries = state.get("search_queries", [])
 
@@ -330,13 +312,7 @@ async def hybrid_retrieve_node(state: AnalyzerState) -> dict:
 
 
 async def rerank_node(state: AnalyzerState) -> dict:
-    """
-    LangGraph node: Cross-encoder reranking of RRF results.
-
-    Uses BGE-Reranker-v2-m3 to rerank the top-20 RRF results
-    against the document's key facts, producing the top-6 most
-    relevant sections for the LLM context window.
-    """
+    """LangGraph node: Cross-encoder reranking of RRF results."""
     start = time.time()
     rrf_results = state.get("rrf_results", [])
     key_facts = state.get("key_facts", [])
@@ -386,13 +362,7 @@ async def rerank_node(state: AnalyzerState) -> dict:
 
 
 async def reason_violations_node(state: AnalyzerState) -> dict:
-    """
-    LangGraph node: Deep LLM analysis comparing document facts against
-    retrieved legal sections to identify specific violations.
-
-    Extracts: act/section, reason, penalty, authority, severity, and
-    recommended legal actions.
-    """
+    """LangGraph node: Identify legal violations by comparing document facts against retrieved sections."""
     start = time.time()
     document_text = state.get("document_text", "")
     context_chunks = state.get("context_chunks", [])
@@ -515,12 +485,7 @@ Respond with the required JSON format."""
 
 
 def verify_citations_node(state: AnalyzerState) -> dict:
-    """
-    LangGraph node: Deterministic citation verification.
-
-    Checks that every chunk_id cited in the violations actually exists
-    in the context_chunks. Uses pure Python set-difference logic.
-    """
+    """LangGraph node: Deterministic citation verification."""
     start = time.time()
     violations = state.get("violations", [])
     context_chunks = state.get("context_chunks", [])

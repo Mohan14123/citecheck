@@ -22,60 +22,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _run_qdrant_search(query: str, top_k: int, filters: Optional[dict]) -> list[dict]:
-    """Execute Qdrant semantic search (thread-safe)."""
-    try:
-        agent = get_qdrant_agent()
-        results = agent.search(query=query, top_k=top_k, filters=filters)
-        logger.info(f"  Qdrant: {len(results)} results")
-        return results
-    except Exception as e:
-        logger.error(f"  Qdrant search failed: {e}")
-        return []
-
-
-def _run_postgres_search(
-    query: str,
-    top_k: int,
-    db: Session,
-    act_id_filter: Optional[str],
-    year_filter: Optional[int],
-    chapter_filter: Optional[str],
-) -> list[dict]:
-    """Execute PostgreSQL keyword search (thread-safe)."""
-    try:
-        agent = get_postgres_agent()
-        results = agent.search(
-            query=query,
-            db=db,
-            top_k=top_k,
-            act_id_filter=act_id_filter,
-            year_filter=year_filter,
-            chapter_filter=chapter_filter,
-        )
-        logger.info(f"  PostgreSQL: {len(results)} results")
-        return results
-    except Exception as e:
-        logger.error(f"  PostgreSQL search failed: {e}")
-        return []
-
-
-def _run_neo4j_search(
-    seed_ids: list[str], max_hops: int, max_results: int
-) -> list[dict]:
-    """Execute Neo4j structural search (thread-safe)."""
-    try:
-        agent = get_neo4j_agent()
-        results = agent.search(
-            seed_section_ids=seed_ids,
-            max_hops=max_hops,
-            max_results=max_results,
-        )
-        logger.info(f"  Neo4j: {len(results)} results from {len(seed_ids)} seeds")
-        return results
-    except Exception as e:
-        logger.error(f"  Neo4j search failed: {e}")
-        return []
+from backend.app.retrieval.helpers import run_qdrant_search, run_postgres_search, run_neo4j_search
 
 
 @router.post("/search", response_model=SearchResponse, tags=["Search"])
@@ -83,24 +30,7 @@ def search(
     request: SearchRequest,
     db: Session = Depends(get_db),
 ):
-    """
-    Hybrid search across legislative documents.
-
-    Runs three retrieval sources (optionally in parallel):
-    1. Qdrant semantic search (BGE-M3 dense vector similarity)
-    2. PostgreSQL tsvector keyword search (exact legal terms)
-    3. Neo4j Cypher graph traversal (structurally related sections)
-
-    Results are merged using Reciprocal Rank Fusion (RRF) and
-    reranked with BGE-Reranker-v2-m3 cross-encoder.
-
-    Args:
-        request: SearchRequest with query, top_k, and optional filters.
-        db: Database session (injected).
-
-    Returns:
-        SearchResponse with ranked results, scores, and processing time.
-    """
+    """Hybrid search with RRF fusion and cross-encoder reranking."""
     start_time = time.time()
 
     query = request.query
@@ -142,7 +72,6 @@ def search(
     if chapter_filter:
         qdrant_filters["chapter"] = chapter_filter
 
-    # ── Phase 1: Qdrant + PostgreSQL retrieval (parallel or sequential) ──
     qdrant_results = []
     pg_results = []
 
@@ -152,7 +81,7 @@ def search(
 
             if retrieval_cfg.get("enable_qdrant", True):
                 futures["qdrant"] = executor.submit(
-                    _run_qdrant_search,
+                    run_qdrant_search,
                     query,
                     rrf_top_n,
                     qdrant_filters or None,
@@ -161,7 +90,7 @@ def search(
             # PostgreSQL always runs (it's the core data store)
             if retrieval_cfg.get("enable_postgres_fts", True):
                 futures["postgres"] = executor.submit(
-                    _run_postgres_search,
+                    run_postgres_search,
                     query,
                     rrf_top_n,
                     db,
@@ -182,12 +111,12 @@ def search(
     else:
         # Sequential execution
         if retrieval_cfg.get("enable_qdrant", True):
-            qdrant_results = _run_qdrant_search(
+            qdrant_results = run_qdrant_search(
                 query, rrf_top_n, qdrant_filters or None
             )
 
         if retrieval_cfg.get("enable_postgres_fts", True):
-            pg_results = _run_postgres_search(
+            pg_results = run_postgres_search(
                 query,
                 rrf_top_n,
                 db,
@@ -196,7 +125,6 @@ def search(
                 chapter_filter,
             )
 
-    # ── Phase 2: Neo4j structural search using seed IDs from Phase 1 ──
     neo4j_results = []
     if retrieval_cfg.get("enable_neo4j", True):
         # Collect seed section IDs from Qdrant + PG results
@@ -211,13 +139,12 @@ def search(
                 seed_ids.add(sid)
 
         if seed_ids:
-            neo4j_results = _run_neo4j_search(
+            neo4j_results = run_neo4j_search(
                 list(seed_ids),
                 max_hops=3,
                 max_results=rrf_top_n,
             )
 
-    # ── Phase 3: RRF Merge ──
     result_lists = [r for r in [qdrant_results, pg_results, neo4j_results] if r]
 
     if not result_lists:
@@ -230,7 +157,6 @@ def search(
 
     merged = merge_results(result_lists, top_k=rrf_top_n)
 
-    # ── Phase 4: Cross-Encoder Reranking ──
     reranked = merged
     if reranking_cfg.get("enable_reranker", True) and merged:
         reranker = get_reranker_agent()
@@ -239,7 +165,6 @@ def search(
     # Trim to requested top_k
     final_results = reranked[:top_k]
 
-    # ── Convert to response schema ──
     search_results = []
     for r in final_results:
         search_results.append(

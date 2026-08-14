@@ -14,82 +14,11 @@ from backend.app.graph.state import PipelineState
 logger = logging.getLogger(__name__)
 
 
-def _run_qdrant(query: str, top_k: int, filters: Optional[dict]) -> list[dict]:
-    """Execute Qdrant semantic search (thread-safe)."""
-    try:
-        from backend.app.retrieval.qdrant_search import get_qdrant_agent
-
-        agent = get_qdrant_agent()
-        results = agent.search(query=query, top_k=top_k, filters=filters)
-        logger.info(f"  Qdrant: {len(results)} results")
-        return results
-    except Exception as e:
-        logger.error(f"  Qdrant search failed: {e}")
-        return []
-
-
-def _run_postgres(
-    query: str,
-    top_k: int,
-    act_id_filter: Optional[str],
-    year_filter: Optional[int],
-    chapter_filter: Optional[str],
-) -> list[dict]:
-    """Execute PostgreSQL keyword search with its own session (thread-safe)."""
-    try:
-        from backend.app.retrieval.postgres_search import get_postgres_agent
-
-        agent = get_postgres_agent()
-        # Create a dedicated session for this thread
-        db: Session = SessionLocal()
-        try:
-            results = agent.search(
-                query=query,
-                db=db,
-                top_k=top_k,
-                act_id_filter=act_id_filter,
-                year_filter=year_filter,
-                chapter_filter=chapter_filter,
-            )
-            logger.info(f"  PostgreSQL: {len(results)} results")
-            return results
-        finally:
-            db.close()
-    except Exception as e:
-        logger.error(f"  PostgreSQL search failed: {e}")
-        return []
-
-
-def _run_neo4j(seed_ids: list[str], max_hops: int, max_results: int) -> list[dict]:
-    """Execute Neo4j structural search (thread-safe)."""
-    try:
-        from backend.app.retrieval.neo4j_search import get_neo4j_agent
-
-        agent = get_neo4j_agent()
-        results = agent.search(
-            seed_section_ids=seed_ids,
-            max_hops=max_hops,
-            max_results=max_results,
-        )
-        logger.info(f"  Neo4j: {len(results)} results from {len(seed_ids)} seeds")
-        return results
-    except Exception as e:
-        logger.error(f"  Neo4j search failed: {e}")
-        return []
+from backend.app.retrieval.helpers import run_qdrant_search, run_postgres_search, run_neo4j_search
 
 
 async def retrieval_node(state: PipelineState) -> dict:
-    """
-    LangGraph node: Parallel hybrid retrieval across all three sources.
-
-    Uses the rewritten_query (if available from CHG-006) or falls back
-    to the original query. Respects all config.yaml retrieval toggles.
-
-    Updates state with:
-        - qdrant_results: list[dict]
-        - postgres_results: list[dict]
-        - neo4j_results: list[dict]
-    """
+    """LangGraph node: Parallel hybrid retrieval across all three sources."""
     # Use rewritten query if available (CHG-006), else original
     query = state.get("rewritten_query") or state.get("query", "")
     filters = state.get("filters", {})
@@ -139,23 +68,24 @@ async def retrieval_node(state: PipelineState) -> dict:
     pg_results: list[dict] = []
     neo4j_results: list[dict] = []
 
-    # ── Phase 1: Qdrant + PostgreSQL (parallel or sequential) ──
+    # ── Phase 1: Qdrant + PostgreSQL (Parallel or sequential retrieval) ──
     if parallel:
         tasks = []
         task_names = []
 
         if retrieval_cfg.get("enable_qdrant", True):
             tasks.append(
-                asyncio.to_thread(_run_qdrant, query, rrf_top_n, qdrant_filters or None)
+                asyncio.to_thread(run_qdrant_search, query, rrf_top_n, qdrant_filters or None)
             )
             task_names.append("qdrant")
 
         if retrieval_cfg.get("enable_postgres_fts", True):
             tasks.append(
                 asyncio.to_thread(
-                    _run_postgres,
+                    run_postgres_search,
                     query,
                     rrf_top_n,
+                    None,
                     act_id_filter,
                     year_filter,
                     chapter_filter,
@@ -174,12 +104,13 @@ async def retrieval_node(state: PipelineState) -> dict:
                 pg_results = result
     else:
         if retrieval_cfg.get("enable_qdrant", True):
-            qdrant_results = _run_qdrant(query, rrf_top_n, qdrant_filters or None)
+            qdrant_results = run_qdrant_search(query, rrf_top_n, qdrant_filters or None)
 
         if retrieval_cfg.get("enable_postgres_fts", True):
-            pg_results = _run_postgres(
+            pg_results = run_postgres_search(
                 query,
                 rrf_top_n,
+                None,
                 act_id_filter,
                 year_filter,
                 chapter_filter,
@@ -199,7 +130,7 @@ async def retrieval_node(state: PipelineState) -> dict:
 
         if seed_ids:
             neo4j_results = await asyncio.to_thread(
-                _run_neo4j, list(seed_ids), 2, rrf_top_n
+                run_neo4j_search, list(seed_ids), 2, rrf_top_n
             )
 
     elapsed = round((time.time() - start) * 1000, 1)
