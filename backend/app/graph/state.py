@@ -1,12 +1,4 @@
-"""
-LangGraph Pipeline State for the Legislative Intelligence Platform.
-
-Defines the TypedDict that flows through every node in the StateGraph.
-Each node reads from and writes to this shared state object.
-
-The state captures the full lifecycle of a query:
-  Input → Intent → Retrieval → Fusion → Reranking → Reasoning → Verification → Output
-"""
+"""LangGraph PipelineState TypedDict shared across all nodes."""
 
 from typing import Any, TypedDict
 
@@ -33,6 +25,7 @@ class PipelineState(TypedDict, total=False):
 
     # ── Input ────────────────────────────────────────────────────
     query: str  # Original user query
+    chat_history: list[dict[str, str]]  # Previous user and assistant messages
     filters: dict[str, Any]  # Metadata filters (act_id, year, chapter, etc.)
     llm_provider: str
     llm_api_key: str

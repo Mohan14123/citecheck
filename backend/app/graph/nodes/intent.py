@@ -1,13 +1,4 @@
-"""
-Intent Classification Node for LangGraph Pipeline.
-
-Classifies user queries into one of: qa, compliance, amendment, search.
-Supports two modes (toggled via config.yaml):
-  1. LLM-based classification (default) — calls Model for accurate routing.
-  2. Keyword heuristic fallback — instant, no LLM call.
-
-CHG-003: Intent Classification
-"""
+"""LangGraph node: classify query intent (qa/compliance/amendment/search)."""
 
 import logging
 import re
@@ -144,7 +135,7 @@ def _heuristic_classify(query: str) -> str:
         "search": search_score,
     }
 
-    best = max(scores, key=scores.get)
+    best = max(scores, key=lambda k: scores.get(k, 0))
     if scores[best] > 0:
         return best
 

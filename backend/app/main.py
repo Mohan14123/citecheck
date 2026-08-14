@@ -1,12 +1,4 @@
-"""
-FastAPI application entry point for the Legislative Intelligence Platform.
-
-Provides:
-  - CORS middleware for frontend access
-  - Lifespan handler to verify DB + Qdrant + Neo4j on startup
-  - GET /health endpoint with component status checks
-  - Router includes for search, qa, amendments, compliance, admin
-"""
+"""FastAPI application entry point with lifespan, health check, and router mounts."""
 
 import logging
 from contextlib import asynccontextmanager

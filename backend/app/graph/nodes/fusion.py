@@ -1,9 +1,4 @@
-"""
-RRF Fusion Node for LangGraph Pipeline.
-
-Merges results from Qdrant, PostgreSQL, and Neo4j using Reciprocal Rank Fusion.
-Wraps the existing merge_results() function from rrf_merge.py.
-"""
+"""LangGraph node: Reciprocal Rank Fusion of multi-source retrieval results."""
 
 import logging
 import time

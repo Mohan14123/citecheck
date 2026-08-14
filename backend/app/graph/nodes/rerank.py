@@ -1,11 +1,4 @@
-"""
-Cross-Encoder Reranking Node for LangGraph Pipeline.
-
-Takes the top-20 RRF results and reranks them using BGE-Reranker-v2-m3
-to produce the final top-6 context chunks for the LLM.
-
-Wraps the existing RerankerAgent from reranker.py.
-"""
+"""LangGraph node: BGE-Reranker-v2-m3 cross-encoder reranking of RRF results."""
 
 import logging
 import time

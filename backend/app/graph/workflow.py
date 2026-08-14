@@ -1,19 +1,6 @@
-"""
-LangGraph Workflow for the Legislative Intelligence Platform.
+"""Q&A LangGraph StateGraph: intent → retrieval → fusion → rerank → reasoning → verify → format.
 
-Wires all node functions into a StateGraph with conditional edges
-for intent dispatch and the citation verification retry loop.
-
-The graph flow:
-    Entry → intent → [query_rewrite] → retrieval → fusion → rerank
-        → reasoning → verify
-            ├── PASS → format → END
-            ├── FAIL & retry=0 → reasoning (retry) → verify → ...
-            └── FAIL & retry=1 → format (verified=false) → END
-
-Usage:
-    from backend.app.graph.workflow import build_qa_graph, invoke_qa_pipeline
-    result = invoke_qa_pipeline("What is the penalty for loans to directors?")
+Includes the citation-retry conditional edge (max 1 retry).
 """
 
 import logging
@@ -56,12 +43,15 @@ async def query_rewrite_node(state: PipelineState) -> dict:
 
     query = state.get("query", "")
     intent = state.get("intent", "qa")
+    chat_history = state.get("chat_history", [])
 
     try:
         from backend.app.agents.reasoning import get_reasoner
 
         reasoner = get_reasoner()
-        rewritten = await reasoner.rewrite_query(query, intent)
+        rewritten = await reasoner.rewrite_query(
+            query, intent, chat_history=chat_history
+        )
         return {"rewritten_query": rewritten}
     except Exception as e:
         logger.error(f"Query rewriting failed: {e}, using original")
@@ -146,6 +136,7 @@ async def ainvoke_qa_pipeline(
     filters: Optional[dict[str, Any]] = None,
     provider: str = "groq",
     api_key: str = "",
+    chat_history: Optional[list[dict[str, str]]] = None,
 ) -> dict[str, Any]:
     """
     Invoke the full Q&A pipeline with a user query.
@@ -158,6 +149,7 @@ async def ainvoke_qa_pipeline(
         filters: Optional metadata filters (act_id, year, chapter, etc.).
         provider: LLM provider (groq, openai, etc).
         api_key: User's API key.
+        chat_history: Optional list of previous chat messages.
 
     Returns:
         Dict containing: query, intent, answer, citations, verified,
@@ -170,6 +162,7 @@ async def ainvoke_qa_pipeline(
     # Build initial state
     initial_state: PipelineState = {
         "query": query,
+        "chat_history": chat_history or [],
         "filters": filters or {},
         "llm_provider": provider,
         "llm_api_key": api_key,

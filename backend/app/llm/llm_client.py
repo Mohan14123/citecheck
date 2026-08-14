@@ -1,25 +1,6 @@
-"""
-Unified Multi-Provider LLM Client for the Legislative Intelligence Platform.
+"""Unified BYOK multi-provider LLM client (Groq, Grok, OpenAI, Ollama).
 
-BYOK (Bring Your Own Key) architecture — each user provides their own API key.
-All 4 providers use the same OpenAI-compatible `/v1/chat/completions` format,
-so this is a single client that just swaps the base URL and API key.
-
-Supported providers:
-    - groq:   Groq Cloud (FREE tier — Llama 4 Scout 17B)
-    - grok:   xAI Grok API (grok-3-mini)
-    - openai: OpenAI API (gpt-4o-mini)
-    - ollama: Local Ollama server (any model)
-
-Usage:
-    from backend.app.llm.llm_client import get_llm_client
-    client = get_llm_client()
-    result = await client.chat_completion(
-        messages=[{"role": "system", "content": "..."}, {"role": "user", "content": "..."}],
-        provider="groq",
-        api_key="gsk_xxx...",
-        json_mode=True,
-    )
+All providers use the OpenAI-compatible chat/completions format.
 """
 
 import json

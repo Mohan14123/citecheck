@@ -1,16 +1,6 @@
-"""
-Citation Verification Node for LangGraph Pipeline.
+"""LangGraph node: citation verification with conditional retry edge.
 
-The deterministic guardrail that verifies every LLM citation exists
-in the provided context window. Uses pure Python set-difference logic.
-
-This node is the key to preventing hallucinated citations — it creates
-the conditional routing decision for the retry loop.
-
-Rules (from docs/rules.md):
-  - invalid = cited_ids - context_ids
-  - If invalid is NOT empty AND retry_count == 0 → loop back to reasoning
-  - If invalid is NOT empty AND retry_count == 1 → proceed with verified=false
+Uses set-difference (cited_ids - context_ids) to detect hallucinated citations.
 """
 
 import logging
@@ -39,7 +29,7 @@ def verify_node(state: PipelineState) -> dict:
 
     start = time.time()
 
-    result = verify_citations(citations, context_chunks)
+    result = verify_citations(list(citations), context_chunks)
 
     elapsed = round((time.time() - start) * 1000, 1)
 

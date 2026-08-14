@@ -1,12 +1,4 @@
-"""
-Search Router for Legislative Intelligence Platform.
-
-POST /v1/search — Orchestrates hybrid retrieval across all three enterprise
-sources (Qdrant semantic, PostgreSQL keyword, Neo4j structural), merges
-results using Reciprocal Rank Fusion, and reranks with BGE-Reranker-v2-m3.
-
-This is the core search endpoint that powers the frontend search page.
-"""
+"""Search router: hybrid retrieval with RRF fusion and cross-encoder reranking."""
 
 import logging
 import time
@@ -262,6 +254,7 @@ def search(
                 score=r["score"],
                 source=r["source"],
                 reranker_score=r.get("reranker_score"),
+                provenance=r.get("provenance"),
             )
         )
 

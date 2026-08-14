@@ -1,12 +1,4 @@
-"""
-Parallel Hybrid Retrieval Node for LangGraph Pipeline.
-
-Executes Qdrant (semantic), PostgreSQL (keyword), and Neo4j (structural)
-retrieval simultaneously using ThreadPoolExecutor. Respects config toggles
-to skip disabled retrieval sources.
-
-CHG-005: Asynchronous Parallel Retrieval
-"""
+"""LangGraph node: parallel hybrid retrieval (Qdrant + PostgreSQL + Neo4j)."""
 
 import asyncio
 import logging
@@ -143,9 +135,9 @@ async def retrieval_node(state: PipelineState) -> dict:
         f"Retrieval: '{query[:80]}...' (parallel={parallel}, filters={filters})"
     )
 
-    qdrant_results = []
-    pg_results = []
-    neo4j_results = []
+    qdrant_results: list[dict] = []
+    pg_results: list[dict] = []
+    neo4j_results: list[dict] = []
 
     # ── Phase 1: Qdrant + PostgreSQL (parallel or sequential) ──
     if parallel:
@@ -172,13 +164,13 @@ async def retrieval_node(state: PipelineState) -> dict:
             task_names.append("postgres")
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
-        
+
         for name, result in zip(task_names, results):
-            if isinstance(result, Exception):
+            if isinstance(result, BaseException):
                 logger.error(f"  {name} task failed: {result}")
-            elif name == "qdrant":
+            elif name == "qdrant" and isinstance(result, list):
                 qdrant_results = result
-            elif name == "postgres":
+            elif name == "postgres" and isinstance(result, list):
                 pg_results = result
     else:
         if retrieval_cfg.get("enable_qdrant", True):

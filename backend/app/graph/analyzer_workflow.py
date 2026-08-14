@@ -1,28 +1,6 @@
-"""
-Document Analyzer LangGraph Pipeline for the Legislative Intelligence Platform.
+"""Document Analyzer LangGraph pipeline (6 nodes).
 
-A 6-node LangGraph StateGraph that analyzes uploaded legal documents
-(court bills, contracts, regulatory filings) against the ingested
-Indian legislation corpus to identify legal violations.
-
-Pipeline Flow:
-    extract → hybrid_retrieve → rerank → reason_violations → verify_citations → format_report → END
-
-Nodes:
-    1. extract           — LLM summarizes the document, identifies cause, parties, key facts
-    2. hybrid_retrieve   — Full hybrid retrieval (Qdrant + PostgreSQL + Neo4j) with RRF fusion
-    3. rerank            — BGE-Reranker-v2-m3 cross-encoder reranking → top-6
-    4. reason_violations — LLM deep analysis: acts violated, penalties, authorities, severity
-    5. verify_citations  — Deterministic set-diff check (cited IDs vs context IDs)
-    6. format_report     — Confidence scoring + final structured JSON assembly
-
-Usage:
-    from backend.app.graph.analyzer_workflow import ainvoke_analyzer_pipeline
-    result = await ainvoke_analyzer_pipeline(
-        document_text="...",
-        provider="groq",
-        api_key="gsk_xxx...",
-    )
+extract → hybrid_retrieve → rerank → reason_violations → verify_citations → format_report.
 """
 
 import asyncio

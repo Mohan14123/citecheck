@@ -1,17 +1,6 @@
-"""
-Deterministic Citation Verification Agent for Legislative Intelligence Platform.
+"""Deterministic citation verification using set-difference logic.
 
-Implements the guardrail citation check using pure Python set-difference logic.
-This ensures every chunk_id cited by the LLM was actually present in the
-retrieved context window. Optionally verifies quoted text (CHG-009).
-
-This is NOT an LLM call — it is a deterministic, Python-level verification.
-
-Usage:
-    from backend.app.agents.citation_verification import verify_citations
-    result = verify_citations(citations, context_chunks)
-    if not result.verified:
-        print(f"Invalid citations: {result.invalid_ids}")
+Verifies that LLM-cited chunk_ids exist in the retrieved context (CHG-009).
 """
 
 import logging

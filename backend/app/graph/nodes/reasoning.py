@@ -1,13 +1,4 @@
-"""
-LLM Reasoning Node for LangGraph Pipeline.
-
-Calls Qwen3-30B-A3B via Ollama to generate a structured answer
-with citations from the assembled context window. Uses intent-specific
-prompt templates (CHG-015) for QA, compliance, and amendment queries.
-
-Handles both initial generation and retry generation (with strict
-reprimand prompt when citations are invalid).
-"""
+"""LangGraph node: LLM reasoning with intent-routed prompt templates (CHG-015)."""
 
 import logging
 import time
