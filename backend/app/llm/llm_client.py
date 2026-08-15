@@ -98,16 +98,7 @@ def extract_json(text: str) -> Optional[dict]:
 
 
 class UnifiedLLMClient:
-    """
-    Multi-provider LLM client using OpenAI-compatible chat completions.
-
-    All providers (Groq, Grok, OpenAI, Ollama) expose the same API format:
-        POST /v1/chat/completions
-        Authorization: Bearer <api_key>
-
-    The client routes to the correct provider's base URL based on the
-    `provider` parameter. API keys are passed per-request (BYOK).
-    """
+    """Multi-provider chat completion client (BYOK)."""
 
     def __init__(self):
         """Initialize the client. No API keys stored — they come per-request."""
@@ -132,26 +123,10 @@ class UnifiedLLMClient:
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
     ) -> dict[str, Any]:
-        """
-        Send a chat completion request to the specified LLM provider.
+        """Send a chat completion request to the specified LLM provider.
 
-        Args:
-            messages: List of message dicts [{role, content}].
-            provider: LLM provider (groq/grok/openai/ollama). Falls back to config default.
-            api_key: API key for the provider. Required for cloud providers.
-            model: Model name override. Falls back to provider default.
-            json_mode: If True, request JSON response format.
-            temperature: Sampling temperature. Falls back to config default.
-            max_tokens: Max output tokens. Falls back to config default.
-
-        Returns:
-            Dict with keys:
-                content: str (raw response text)
-                parsed: Optional[dict] (parsed JSON if json_mode)
-                model: str (model used)
-                provider: str (provider used)
-                usage: dict (token counts if available)
-                generation_time_ms: float
+        Returns dict with content, parsed (if json_mode), model, provider,
+        usage, and generation_time_ms.
         """
         # Resolve provider and config
         provider = provider or self._default_provider

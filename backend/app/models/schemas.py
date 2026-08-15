@@ -14,7 +14,6 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-
 # ============================================================
 # Act Schemas
 # ============================================================
@@ -170,7 +169,8 @@ class SearchResult(BaseModel):
         None, description="Cross-encoder reranker score (if reranking enabled)"
     )
     provenance: Optional[dict] = Field(
-        None, description="Provenance metadata (parser_version, source_file, ingestion_timestamp)"
+        None,
+        description="Provenance metadata (parser_version, source_file, ingestion_timestamp)",
     )
 
 
@@ -209,6 +209,9 @@ class QARequest(BaseModel):
     """Request schema for the Q&A endpoint."""
 
     query: str = Field(..., min_length=1, description="Natural language legal question")
+    chat_history: Optional[list[dict[str, str]]] = Field(
+        default_factory=list, description="Previous user and assistant messages"
+    )
     filters: Optional[dict] = Field(
         None, description="Optional metadata filters (act_id, year, chapter)"
     )
@@ -258,6 +261,7 @@ class QAResponse(BaseModel):
         default_factory=dict, description="Timing, model, retrieval counts"
     )
 
+
 # ============================================================
 # Analyze Schemas (Document Analyzer)
 # ============================================================
@@ -274,7 +278,9 @@ class AnalyzeRequest(BaseModel):
 class Violation(BaseModel):
     """A specific legal violation found in the document."""
 
-    act_id: str = Field(..., description="ID of the violated act (e.g. companies_act_2013)")
+    act_id: str = Field(
+        ..., description="ID of the violated act (e.g. companies_act_2013)"
+    )
     section: str = Field(..., description="Section number violated (e.g. 185)")
     section_title: str = Field(
         "", description="Title of the violated section (e.g. Loan to Directors)"

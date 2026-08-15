@@ -125,7 +125,7 @@ jobs:
           python -c "from backend.app.graph.nodes.reasoning import reasoning_node; print('✓ reasoning')"
           python -c "from backend.app.graph.nodes.verify import verify_node, should_retry; print('✓ verify')"
           python -c "from backend.app.graph.nodes.format import format_node; print('✓ format')"
-          python -c "from backend.app.agents.reasoning import OllamaReasoner; print('✓ OllamaReasoner')"
+          python -c "from backend.app.agents.reasoning import Reasoner; print('✓ Reasoner')"
           python -c "from backend.app.agents.citation_verification import verify_citations; print('✓ citation_verification')"
           python -c "from backend.app.retrieval.rrf_merge import merge_results; print('✓ rrf_merge')"
         env:

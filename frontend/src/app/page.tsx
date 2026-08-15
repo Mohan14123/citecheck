@@ -43,11 +43,7 @@ export default function Home() {
 
     try {
       const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      let provider = localStorage.getItem('llm_provider') || 'ollama';
-      if (provider === 'groq') {
-        provider = 'ollama';
-        localStorage.setItem('llm_provider', 'ollama');
-      }
+      const provider = localStorage.getItem('llm_provider') || 'ollama';
       const key = localStorage.getItem('llm_api_key') || '';
       
       const res = await fetch(`${baseUrl}/v1/qa`, {
@@ -111,8 +107,85 @@ export default function Home() {
         onOpenSettings={() => { setIsSettingsOpen(true); setNeedsConfig(false); }}
         chatHistory={chatHistory}
       >
-        <MessageList messages={messages} isLoading={isLoading} />
-        <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
+        {messages.length === 0 ? (
+          <div style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '40px 20px',
+            gap: '32px',
+          }}>
+            <div style={{ textAlign: 'center' }}>
+              <h1 style={{
+                fontSize: '28px',
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                marginBottom: '8px',
+              }}>
+                Legislative Intelligence
+              </h1>
+              <p style={{
+                fontSize: '15px',
+                color: 'var(--text-secondary)',
+                maxWidth: '500px',
+                lineHeight: '1.6',
+              }}>
+                Ask questions about Indian legislation. Every answer is backed by verified citations from the Companies Act, Consumer Protection Act, and IT Act.
+              </p>
+            </div>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, 1fr)',
+              gap: '12px',
+              maxWidth: '600px',
+              width: '100%',
+            }}>
+              {[
+                "What is the penalty for loans to directors under the Companies Act?",
+                "What are the consumer rights under Consumer Protection Act 2019?",
+                "What constitutes cyber crime under the IT Act 2000?",
+                "What are the compliance requirements for annual general meetings?",
+              ].map((query, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleSendMessage(query)}
+                  style={{
+                    padding: '14px 16px',
+                    backgroundColor: 'var(--bg-secondary)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontSize: '13px',
+                    lineHeight: '1.5',
+                    color: 'var(--text-primary)',
+                    transition: 'border-color 0.2s, background-color 0.2s',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.borderColor = 'var(--accent-color)';
+                    e.currentTarget.style.backgroundColor = 'var(--bg-color)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = 'var(--border-color)';
+                    e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
+                  }}
+                >
+                  {query}
+                </button>
+              ))}
+            </div>
+
+            <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
+          </div>
+        ) : (
+          <>
+            <MessageList messages={messages} isLoading={isLoading} />
+            <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
+          </>
+        )}
       </ChatLayout>
 
       <SettingsPanel isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />

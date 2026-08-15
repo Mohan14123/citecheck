@@ -22,12 +22,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     const savedModel = localStorage.getItem("llm_model");
 
     if (savedProvider) {
-      if (savedProvider === "groq") {
-        setProvider("ollama");
-        localStorage.setItem("llm_provider", "ollama");
-      } else {
-        setProvider(savedProvider);
-      }
+      setProvider(savedProvider);
     }
     if (savedKey) {
       setApiKey(savedKey);

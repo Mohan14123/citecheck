@@ -99,7 +99,15 @@ class QdrantSearchAgent:
         if not filters:
             return None
 
-        conditions = []
+        conditions: list[
+            FieldCondition
+            | IsEmptyCondition
+            | IsNullCondition
+            | HasIdCondition
+            | HasVectorCondition
+            | NestedCondition
+            | Filter
+        ] = []
 
         if "act_id" in filters and filters["act_id"]:
             conditions.append(
@@ -201,10 +209,7 @@ class QdrantSearchAgent:
         for hit in hits:
             payload = hit.payload or {}
 
-            # Truncate text for preview
             text = payload.get("text", "")
-            if len(text) > 500:
-                text = text[:500] + "..."
 
             results.append(
                 {

@@ -17,7 +17,6 @@ from typing import Optional
 from sqlalchemy import text as sa_text
 from sqlalchemy.orm import Session
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -169,11 +168,7 @@ class PostgresSearchAgent:
 
         results = []
         for row in rows:
-            # Truncate text for preview
             text = row.full_text
-            if len(text) > 500:
-                text = text[:500] + "..."
-
             results.append(
                 {
                     "chunk_id": f"{row.id}_pg",  # Distinguish from FAISS chunk IDs

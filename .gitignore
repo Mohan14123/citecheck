@@ -4,6 +4,7 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 
 # Databases & Docker Volumes
 pgdata/
@@ -19,9 +20,22 @@ frontend/.next/
 frontend/out/
 frontend/build/
 
-# Data & Logs
-data/
+# Data — keep folder, ignore contents (large PDFs/binaries)
+data/*
+!data/.gitkeep
+
+# Logs
 *.log
+
+# Dev artifacts — local-only session notes
+completed.md
+polish_changes.md
+future.md
+progress.json
+ingestion_all.log
+update_progress.py
+commit_files.sh
+pyrightconfig.json
 
 # System
 .DS_Store

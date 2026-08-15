@@ -1,0 +1,2 @@
+# This file preserves the data/ directory in Git while .gitignore excludes its contents.
+# Place your legislative PDF and Markdown files here for ingestion.

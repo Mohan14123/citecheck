@@ -90,10 +90,10 @@ class LegalChunk:
         }
 
 
-def _generate_chunk_id(act_id: str, section_number: str, sub_index: int = 0) -> str:
-    """Generate a deterministic chunk ID."""
-    safe_num = section_number.replace(".", "_").replace(" ", "_").replace("-", "_")
-    return f"chk_{act_id}_{safe_num}_{sub_index}"
+def _generate_chunk_id(section_id: str, sub_index: int = 0) -> str:
+    """Generate a deterministic chunk ID based on the unique section ID."""
+    base = section_id.replace("sec_", "chk_")
+    return f"{base}_{sub_index}"
 
 
 def _split_at_subsections(text: str, max_chars: int = MAX_CHUNK_CHARS) -> list[str]:
@@ -207,7 +207,7 @@ def hierarchical_chunk(
 
         for sub_idx, text_part in enumerate(text_parts):
             chunk = LegalChunk(
-                chunk_id=_generate_chunk_id(act_id, section.number, sub_idx),
+                chunk_id=_generate_chunk_id(section.id, sub_idx),
                 section_id=section.id,
                 text=text_part,
                 text_length=len(text_part),

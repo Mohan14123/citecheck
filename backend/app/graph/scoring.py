@@ -15,7 +15,7 @@ _SOURCE_DIVERSITY_WEIGHT = 0.15
 
 
 def compute_confidence(
-    state: dict[str, Any],
+    state: Any,
     *,
     citation_key: str = "citations",
     citation_threshold: int = 3,

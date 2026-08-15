@@ -63,37 +63,42 @@ class TestHeuristicClassify:
 class TestIntentNode:
     """Test the intent_node LangGraph function."""
 
-    def test_empty_query_returns_qa(self):
-        result = intent_node({"query": ""})
+    @pytest.mark.asyncio
+    async def test_empty_query_returns_qa(self):
+        result = await intent_node({"query": ""})
         assert result == {"intent": "qa"}
 
-    def test_heuristic_mode_compliance(self):
+    @pytest.mark.asyncio
+    async def test_heuristic_mode_compliance(self):
         """With LLM classification disabled (test default), uses heuristic."""
-        result = intent_node(
+        result = await intent_node(
             {
                 "query": "What are the penalties for non-compliance under the Companies Act?",
             }
         )
         assert result["intent"] == "compliance"
 
-    def test_qa_intent(self):
-        result = intent_node(
+    @pytest.mark.asyncio
+    async def test_qa_intent(self):
+        result = await intent_node(
             {
                 "query": "What is the definition of a private company?",
             }
         )
         assert result["intent"] == "qa"
 
-    def test_amendment_intent(self):
-        result = intent_node(
+    @pytest.mark.asyncio
+    async def test_amendment_intent(self):
+        result = await intent_node(
             {
                 "query": "What changed in the amendment to the Companies Act?",
             }
         )
         assert result["intent"] == "amendment"
 
-    def test_node_returns_dict_with_intent_key(self):
+    @pytest.mark.asyncio
+    async def test_node_returns_dict_with_intent_key(self):
         """The node must return a dict with exactly the 'intent' key."""
-        result = intent_node({"query": "test query"})
+        result = await intent_node({"query": "test query"})
         assert "intent" in result
         assert result["intent"] in {"qa", "compliance", "amendment", "search"}

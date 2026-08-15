@@ -5,6 +5,7 @@ Verifies that LLM-cited chunk_ids exist in the retrieved context (CHG-009).
 
 import logging
 from dataclasses import dataclass, field
+from typing import Any
 
 from backend.app.config import get_pipeline_config
 
@@ -23,7 +24,7 @@ class VerificationResult:
 
 
 def verify_citations(
-    citations: list[dict],
+    citations: list[Any],
     context_chunks: list[dict],
 ) -> VerificationResult:
     """

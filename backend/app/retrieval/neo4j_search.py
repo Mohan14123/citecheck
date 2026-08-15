@@ -167,7 +167,54 @@ class Neo4jSearchAgent:
             if expanded:
                 logger.info(f"Graph expansion: +{len(expanded)} neighbors")
 
+        # Hydrate empty text from PostgreSQL so reranker/LLM get full context
+        results_to_hydrate = [r for r in results if not r.get("text")]
+        if results_to_hydrate:
+            self._hydrate_text(results_to_hydrate)
+
         return results[:max_results]
+
+    def _hydrate_text(self, results: list[dict]) -> None:
+        """
+        Fetch full_text from PostgreSQL for Neo4j results with empty text.
+
+        Neo4j stores graph structure, not full document text. Without
+        hydration, the reranker skips these results and the LLM receives
+        empty context chunks.
+        """
+        section_ids = [r["section_id"] for r in results if r.get("section_id")]
+        if not section_ids:
+            return
+
+        try:
+            from backend.app.database import SessionLocal
+            from sqlalchemy import text as sa_text
+
+            db = SessionLocal()
+            try:
+                placeholders = ", ".join(f":id_{i}" for i in range(len(section_ids)))
+                params = {f"id_{i}": sid for i, sid in enumerate(section_ids)}
+                rows = db.execute(
+                    sa_text(
+                        f"SELECT id, full_text FROM sections WHERE id IN ({placeholders})"
+                    ),
+                    params,
+                ).fetchall()
+
+                text_map = {row.id: row.full_text for row in rows}
+                hydrated_count = 0
+                for r in results:
+                    sid = r.get("section_id", "")
+                    if sid in text_map and not r.get("text"):
+                        r["text"] = text_map[sid]
+                        hydrated_count += 1
+
+                if hydrated_count:
+                    logger.info(f"Hydrated {hydrated_count} Neo4j results with PG text")
+            finally:
+                db.close()
+        except Exception as e:
+            logger.warning(f"Neo4j text hydration from PG failed: {e}")
 
     def _expand_neighbors(
         self,

@@ -10,7 +10,7 @@ import hashlib
 import json
 import logging
 import math
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from cachetools import TTLCache
 
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 # Main cache: stores up to 1000 items with a 1-hour TTL
 # Key: string (hash), Value: Tuple[query_embedding, response_data, filters]
-_cache = TTLCache(maxsize=1000, ttl=3600)
+_cache: TTLCache[str, tuple] = TTLCache(maxsize=1000, ttl=3600)
 
 # Track stats for admin UI
 _stats = {
@@ -43,18 +43,13 @@ def _cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
 
 def generate_cache_key(query: str, filters: Optional[Dict[str, Any]] = None) -> str:
     """Generate a deterministic hash key for an exact query match."""
-    data = {
-        "query": query.strip().lower(),
-        "filters": filters or {}
-    }
+    data = {"query": query.strip().lower(), "filters": filters or {}}
     json_str = json.dumps(data, sort_keys=True)
     return hashlib.md5(json_str.encode("utf-8")).hexdigest()
 
 
 def get_cached_response(
-    query: str, 
-    filters: Optional[Dict[str, Any]] = None,
-    threshold: float = 0.95
+    query: str, filters: Optional[Dict[str, Any]] = None, threshold: float = 0.95
 ) -> Optional[Any]:
     """
     Retrieve a cached response using exact match, falling back to
@@ -72,25 +67,26 @@ def get_cached_response(
         try:
             # We import embedder lazily to avoid circular imports / loading at startup
             from backend.app.retrieval.qdrant_search import _embed_query
+
             query_embedding = _embed_query(query)
-            
+
             best_score = 0.0
             best_response = None
-            
+
             # Linear scan of cache (acceptable for max 1000 items)
             for key, (cached_emb, cached_resp, cached_filters) in _cache.items():
                 # Filters must match exactly for semantic hits to be valid
                 if filters != cached_filters:
                     continue
-                    
+
                 if not cached_emb:
                     continue
-                    
+
                 score = _cosine_similarity(query_embedding, cached_emb)
                 if score > best_score:
                     best_score = score
                     best_response = cached_resp
-                    
+
             if best_score >= threshold and best_response:
                 logger.info(
                     f"Cache hit (semantic) for query: '{query[:30]}...' "
@@ -98,7 +94,7 @@ def get_cached_response(
                 )
                 _stats["hits_semantic"] += 1
                 return best_response
-                
+
         except Exception as e:
             logger.error(f"Semantic cache check failed: {e}")
 
@@ -107,18 +103,17 @@ def get_cached_response(
 
 
 def set_cached_response(
-    query: str, 
-    response: Any, 
-    filters: Optional[Dict[str, Any]] = None
+    query: str, response: Any, filters: Optional[Dict[str, Any]] = None
 ) -> None:
     """Store a response in the cache with its query embedding."""
     try:
         from backend.app.retrieval.qdrant_search import _embed_query
+
         query_embedding = _embed_query(query)
     except Exception as e:
         logger.warning(f"Failed to embed query for cache: {e}")
         query_embedding = []
-        
+
     exact_key = generate_cache_key(query, filters)
     _cache[exact_key] = (query_embedding, response, filters or {})
     _stats["sets"] += 1
@@ -129,7 +124,7 @@ def get_cache_stats() -> dict[str, Any]:
     total_hits = _stats["hits_exact"] + _stats["hits_semantic"]
     total_requests = total_hits + _stats["misses"]
     hit_rate = (total_hits / total_requests) if total_requests > 0 else 0.0
-    
+
     return {
         "size": len(_cache),
         "max_size": _cache.maxsize,
@@ -138,8 +133,9 @@ def get_cache_stats() -> dict[str, Any]:
         "misses": _stats["misses"],
         "sets": _stats["sets"],
         "hit_rate": round(hit_rate, 3),
-        "ttl_seconds": 3600
+        "ttl_seconds": 3600,
     }
+
 
 def clear_cache() -> None:
     """Clear all items from the cache."""

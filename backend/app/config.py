@@ -12,7 +12,6 @@ from typing import Any
 import yaml
 from pydantic_settings import BaseSettings
 
-
 # ── Project root (two levels up from backend/app/config.py) ──
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 

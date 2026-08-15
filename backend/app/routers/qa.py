@@ -27,25 +27,9 @@ router = APIRouter()
 async def qa_endpoint(
     request: QARequest,
     x_llm_provider: Optional[str] = Header(None, alias="X-LLM-Provider"),
-    x_llm_key: Optional[str] = Header(None, alias="X-LLM-Key")
+    x_llm_key: Optional[str] = Header(None, alias="X-LLM-Key"),
 ):
-    """
-    Answer a legal question using the LangGraph RAG pipeline.
-
-    Orchestrates the full pipeline:
-    1. Intent classification (QA, Compliance, Amendment)
-    2. Parallel hybrid retrieval (Qdrant + PostgreSQL + Neo4j)
-    3. RRF fusion → Cross-encoder reranking
-    4. LLM reasoning (Qwen3-30B-A3B)
-    5. Deterministic citation verification (with retry loop)
-    6. Confidence scoring and output formatting
-
-    Args:
-        request: QARequest with query and optional filters.
-
-    Returns:
-        QAResponse with verified answer, citations, confidence, and metadata.
-    """
+    """Answer a legal question via the LangGraph RAG pipeline."""
     if not request.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty")
 
@@ -74,15 +58,14 @@ async def qa_endpoint(
         )
 
     try:
-        # Invoke the LangGraph pipeline
         result = await ainvoke_qa_pipeline(
             query=request.query,
             filters=request.filters,
             provider=provider,
-            api_key=api_key
+            api_key=api_key,
+            chat_history=request.chat_history,
         )
 
-        # Convert raw citation dicts to QACitation models
         citations = []
         for c in result.get("citations", []):
             citations.append(
